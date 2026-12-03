@@ -376,6 +376,28 @@ const TV = t => ({
   "--shadow":t.shadow||"none","--shadow2":t.shadow2||"0 8px 24px rgba(0,0,0,.12)",
 });
 
+// ─── แบรนด์ (แก้ชื่อที่เดียวตรงนี้) ───
+const BRAND_TYPE = "โรงพยาบาล";
+const BRAND_NAME = "สัตว์ท่านาสัตว์เว็ท";
+const BRAND_FULL = BRAND_TYPE + BRAND_NAME;
+const BrandLogo = ({size=72}) => (
+  <svg width={size} height={size} viewBox="0 0 96 96" role="img" aria-label={BRAND_FULL} style={{display:"block",filter:"drop-shadow(0 10px 18px rgba(0,0,0,.30))"}}>
+    <defs>
+      <linearGradient id="bl_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#12A39B"/><stop offset="1" stopColor="#0B6B63"/></linearGradient>
+      <linearGradient id="bl_r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff"/><stop offset="1" stopColor="#D5E3EE"/></linearGradient>
+    </defs>
+    <circle cx="48" cy="48" r="45" fill="url(#bl_g)" stroke="#ffffff" strokeOpacity=".9" strokeWidth="3"/>
+    <circle cx="48" cy="48" r="38" fill="none" stroke="#ffffff" strokeOpacity=".35" strokeWidth="1.2"/>
+    <g fill="url(#bl_r)">
+      <ellipse cx="27" cy="40" rx="6.2" ry="8.2" transform="rotate(-22 27 40)"/>
+      <ellipse cx="40" cy="27" rx="6.2" ry="8.6" transform="rotate(-8 40 27)"/>
+      <ellipse cx="56" cy="27" rx="6.2" ry="8.6" transform="rotate(8 56 27)"/>
+      <ellipse cx="69" cy="40" rx="6.2" ry="8.2" transform="rotate(22 69 40)"/>
+      <path d="M48 41c-11 0-20 9-20 17 0 6 4.5 9.5 10 9.5 3.6 0 6-1.4 10-1.4s6.4 1.4 10 1.4c5.5 0 10-3.500 10-9.500 0-8-9-17-20-17z"/>
+    </g>
+    <path d="M44 50h8v5.500h5.500v8H52V69h-8v-5.500h-5.500v-8H44z" fill="#0B6B63"/>
+  </svg>
+);
 const AvatarImg = ({src, size=40, style={}}) => {
   const isImg = src && src.startsWith("http");
   return isImg
@@ -691,7 +713,7 @@ function PublicBoard({ employees, records, gSch, clinic, onLogin, embedded }) {
     <div style={embedded?{}:{maxWidth:480,margin:"0 auto",padding:"0 14px 90px",minHeight:"100vh"}}>
       {/* Header */}
       {!embedded&&<div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:"0 0 32px 32px",padding:"28px 22px 64px",margin:"0 -14px",display:"flex",flexDirection:"column",gap:6}}>
-        <div style={{fontSize:13,color:"var(--hdrTx2)"}}>{clinic?.name||"โรงพยาบาลสัตว์ท่านาเว็ท"} · {now.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Bangkok"})}</div>
+        <div style={{fontSize:13,color:"var(--hdrTx2)"}}>{BRAND_FULL} · {now.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Bangkok"})}</div>
         <div style={{fontSize:24,fontWeight:700}}>สถานะทีมงาน</div>
       </div>}
 
@@ -880,8 +902,9 @@ function Login({employees,err,clinic,onLogin,onRetry,onBoard}){
       <div style={{width:"100%",maxWidth:440,animation:shake?"shake .4s":""}}>
         {/* Brand */}
         <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:"0 0 32px 32px",padding:"40px 22px 92px",textAlign:"center",border:"1px solid var(--br)",borderTop:"none",backdropFilter:"blur(18px)"}}>
-          <div style={{width:68,height:68,background:"var(--accBg)",border:"1.5px solid var(--acc)",borderRadius:22,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px",fontSize:34,boxShadow:"0 10px 22px rgba(0,0,0,.22)"}}>🐾</div>
-          <div style={{fontSize:22,fontWeight:700,color:"var(--hdrTx)"}}>{clinic?.name||"โรงพยาบาลสัตว์ท่านาเว็ท"}</div>
+          <div style={{display:"flex",justifyContent:"center",margin:"0 auto 12px"}}><BrandLogo size={84}/></div>
+          <div style={{fontSize:12,letterSpacing:".32em",textIndent:".32em",fontWeight:600,color:"var(--hdrTx2)",marginBottom:2}}>{BRAND_TYPE}</div>
+          <div style={{fontSize:22,fontWeight:700,color:"var(--hdrTx)"}}>{BRAND_NAME}</div>
           <div style={{color:"var(--hdrTx2)",fontSize:12,marginTop:3}}>ระบบลงเวลาพนักงาน · Staff Portal</div>
           <div className="mono" style={{fontSize:40,fontWeight:600,color:"var(--hdrTx)",marginTop:16,letterSpacing:3,lineHeight:1}}>
             {now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Bangkok"})}
@@ -1463,7 +1486,7 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
           <button onClick={onLogout} aria-label="ออกจากระบบ" style={{background:"var(--hdrBtn)",color:"var(--hdrTx)",border:"none",padding:"0 16px",fontSize:14,fontWeight:600,borderRadius:14,minHeight:44,flexShrink:0}}>ออก</button>
         </div>
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,fontSize:13,color:"var(--hdrTx2)"}}>
-          <span>{clinic?.name||"โรงพยาบาลสัตว์ท่านาเว็ท"}</span>
+          <span>{BRAND_FULL}</span>
           <span>{now.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Bangkok"})}</span>
         </div>
       </div>
