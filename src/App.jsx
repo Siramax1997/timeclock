@@ -378,7 +378,7 @@ const TV = t => ({
 
 // ─── แบรนด์ (แก้ชื่อที่เดียวตรงนี้) ───
 const BRAND_TYPE = "โรงพยาบาลสัตว์";
-const BRAND_NAME = "ท่านาสัตว์เว็ท";
+const BRAND_NAME = "ท่านาเว็ท";
 const BRAND_FULL = BRAND_TYPE + BRAND_NAME;
 const BrandLogo = ({size=72}) => (
   <svg width={size} height={size} viewBox="0 0 96 96" role="img" aria-label={BRAND_FULL} style={{display:"block",filter:"drop-shadow(0 10px 18px rgba(0,0,0,.30))"}}>
