@@ -362,6 +362,18 @@ const setNotifyEnabled = (v) => { try{ localStorage.setItem(NOTIFY_KEY, v?"1":"0
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
 const THEMES = [
+  // Official: ทางการ กรมท่า-เขียวน้ำทะเล เรียบหรู มีมิติ (ธีมเริ่มต้น)
+  { id:"official", name:"ทางการ", emoji:"🏥", dark:false,
+    bg:"#EDF1F5",bg2:"#E6ECF2",bg3:"#F3F6F9",
+    card:"#ffffff",card2:"#F3F6F9",
+    br:"rgba(15,42,67,.10)",br2:"rgba(15,42,67,.18)",
+    tx:"#0F1F33",tx2:"#52637A",tx3:"#7A8798",
+    acc:"#0B7A75",acc2:"#0B6B63",
+    aB:"rgba(11,122,117,.10)",rB:"rgba(180,35,24,.10)",yB:"rgba(180,83,9,.12)",pB:"rgba(91,60,165,.10)",oB:"rgba(194,65,12,.10)",
+    red:"#B42318",yellow:"#B45309",purple:"#5B3CA5",orange:"#C2410C",
+    hdrBg:"#0F2A43",hdrTx:"#ffffff",hdrTx2:"#B9C7D6",hdrBtn:"rgba(255,255,255,.14)",
+    shadow:"0 6px 16px rgba(15,42,67,.08)",
+    shadow2:"0 14px 32px rgba(15,42,67,.16),0 2px 6px rgba(15,42,67,.08)" },
   { id:"light",     name:"ใส",              emoji:"🌿", dark:false, bg:"#edfdf6",bg2:"#e0f9ef",bg3:"#f0fffe", card:"rgba(255,255,255,.86)",card2:"rgba(255,255,255,.66)", br:"rgba(0,0,0,.09)",br2:"rgba(0,0,0,.14)", tx:"rgba(0,0,0,.84)",tx2:"rgba(0,0,0,.5)",tx3:"rgba(0,0,0,.28)", acc:"#059669",acc2:"#0d9488", aB:"rgba(5,150,105,.12)",rB:"rgba(220,38,38,.1)",yB:"rgba(202,138,4,.12)",pB:"rgba(124,58,237,.12)",oB:"rgba(234,88,12,.12)", red:"#dc2626",yellow:"#ca8a04",purple:"#7c3aed",orange:"#ea580c" },
   { id:"sakura",    name:"ซากุระ 🌸",        emoji:"🌸", dark:false, bg:"#fef2f8",bg2:"#fdf4ff",bg3:"#fff1f5", card:"rgba(255,255,255,.86)",card2:"rgba(255,255,255,.66)", br:"rgba(0,0,0,.08)",br2:"rgba(0,0,0,.13)", tx:"rgba(0,0,0,.82)",tx2:"rgba(0,0,0,.48)",tx3:"rgba(0,0,0,.27)", acc:"#db2777",acc2:"#9333ea", aB:"rgba(219,39,119,.11)",rB:"rgba(220,38,38,.09)",yB:"rgba(202,138,4,.1)",pB:"rgba(124,58,237,.1)",oB:"rgba(234,88,12,.1)", red:"#dc2626",yellow:"#ca8a04",purple:"#7c3aed",orange:"#ea580c" },
   { id:"cyber",     name:"Cyber ⚡",            emoji:"⚡", dark:true,  bg:"#050505",bg2:"#0a0a0a",bg3:"#030303", card:"rgba(255,255,255,.05)",card2:"rgba(255,255,255,.08)", br:"rgba(0,255,200,.18)",br2:"rgba(0,255,200,.32)", tx:"rgba(255,255,255,.95)",tx2:"rgba(255,255,255,.55)",tx3:"rgba(255,255,255,.25)", acc:"#00ffc8",acc2:"#00e5ff", aB:"rgba(0,255,200,.15)",rB:"rgba(255,50,50,.15)",yB:"rgba(255,220,0,.15)",pB:"rgba(180,0,255,.15)",oB:"rgba(255,140,0,.15)", red:"#ff3232",yellow:"#ffd700",purple:"#b400ff",orange:"#ff8c00" },
@@ -454,6 +466,8 @@ const TV = t => ({
   "--acc":t.acc,"--acc2":t.acc2,
   "--accBg":t.aB,"--redBg":t.rB,"--yellowBg":t.yB,"--purpleBg":t.pB,"--orangeBg":t.oB,
   "--red":t.red,"--yellow":t.yellow,"--purple":t.purple,"--orange":t.orange,
+  "--hdrBg":t.hdrBg||t.card,"--hdrTx":t.hdrTx||t.tx,"--hdrTx2":t.hdrTx2||t.tx2,"--hdrBtn":t.hdrBtn||t.card2,
+  "--shadow":t.shadow||"none","--shadow2":t.shadow2||"0 8px 24px rgba(0,0,0,.12)",
 });
 
 // ─── AnimBG ───────────────────────────────────────────────────────────────────
@@ -940,6 +954,8 @@ function AnimBG({ themeId }) {
         haloG.addColorStop(1,"rgba(201,161,58,0)");
         ctx.fillStyle=haloG; ctx.fillRect(0,0,W,H);
 
+      } else if(th.id==="official") {
+        // พื้นเรียบ ไม่มีของลอย
       } else {
         // Normal animal emoji float
         items.forEach(p=>{
@@ -988,17 +1004,17 @@ const AvatarImg = ({src, size=40, style={}}) => {
 };
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--tx);font-family:'Noto Sans Thai',sans-serif;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans Thai','Noto Sans Thai',sans-serif;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
 ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:rgba(128,128,128,.2);border-radius:4px}
-.card{background:var(--card);border:1px solid var(--br);border-radius:16px;backdrop-filter:blur(22px)}
-.card2{background:var(--card2);border:1px solid var(--br2);border-radius:12px;backdrop-filter:blur(16px)}
-input,select,textarea{background:var(--card2);border:1px solid var(--br);color:var(--tx);padding:10px 14px;border-radius:10px;font-family:'Noto Sans Thai',sans-serif;font-size:14px;width:100%;outline:none;transition:border .15s,box-shadow .15s}
+.card{background:var(--card);border:1px solid var(--br);border-radius:20px;backdrop-filter:blur(22px);box-shadow:var(--shadow,none)}
+.card2{background:var(--card2);border:1px solid var(--br2);border-radius:14px;backdrop-filter:blur(16px);box-shadow:var(--shadow,none)}
+input,select,textarea{background:var(--card2);border:1px solid var(--br);color:var(--tx);padding:10px 14px;border-radius:10px;font-family:'IBM Plex Sans Thai','Noto Sans Thai',sans-serif;font-size:14px;width:100%;outline:none;transition:border .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--accBg)}
 input::placeholder,textarea::placeholder{color:var(--tx3)}
 select option{background:var(--bg)}
-button{cursor:pointer;font-family:'Noto Sans Thai',sans-serif;border:none;border-radius:10px;transition:all .15s;font-size:14px;font-weight:500}
+button{cursor:pointer;font-family:'IBM Plex Sans Thai','Noto Sans Thai',sans-serif;border:none;border-radius:10px;transition:all .15s;font-size:14px;font-weight:500}
 button:hover{filter:brightness(1.07);transform:translateY(-1px)}
 button:active{transform:scale(.97) translateY(0)}
 button:disabled{opacity:.45;transform:none;cursor:not-allowed;filter:none}
@@ -1025,7 +1041,7 @@ input[type=time]{font-family:'JetBrains Mono',monospace;font-size:13px}
 function Toast({msg}){
   if(!msg)return null;
   return(
-    <div style={{position:"fixed",bottom:80,left:"50%",zIndex:9999,background:msg.ok?"var(--acc)":"var(--red)",backdropFilter:"blur(14px)",color:"#fff",padding:"11px 22px",borderRadius:50,fontSize:13,fontWeight:600,boxShadow:"0 8px 32px rgba(0,0,0,.2)",animation:"pop .2s ease",whiteSpace:"nowrap",maxWidth:"88vw",textAlign:"center",display:"flex",alignItems:"center",gap:8}}>
+    <div style={{position:"fixed",bottom:100,left:"50%",zIndex:9999,background:msg.ok?"var(--acc)":"var(--red)",backdropFilter:"blur(14px)",color:"#fff",padding:"11px 22px",borderRadius:50,fontSize:13,fontWeight:600,boxShadow:"0 8px 32px rgba(0,0,0,.2)",animation:"pop .2s ease",whiteSpace:"nowrap",maxWidth:"88vw",textAlign:"center",display:"flex",alignItems:"center",gap:8}}>
       {msg.ok?"✓":"✗"} {msg.txt}
     </div>
   );
@@ -1110,7 +1126,7 @@ function EmojiPicker({value,onChange,onClose}){
 function ThemeSwitcher({current,onChange}){
   const[open,setOpen]=useState(false);
   return(
-    <div style={{position:"fixed",bottom:20,right:16,zIndex:400}}>
+    <div style={{position:"fixed",bottom:84,right:16,zIndex:400}}>
       {open&&(
         <div style={{position:"absolute",bottom:52,right:0,background:"var(--bg)",border:"1px solid var(--br2)",borderRadius:16,padding:12,display:"flex",flexDirection:"column",gap:6,width:155,boxShadow:"0 8px 32px rgba(0,0,0,.2)",backdropFilter:"blur(16px)"}} onClick={e=>e.stopPropagation()}>
           {THEMES.map(th=>(
@@ -1204,7 +1220,7 @@ export default function App() {
   const [err,      setErr]    = useState("");
   const [toast,    setToast]  = useState(null);
   const [themeId, setTheme] = useState(()=>{
-    try{ return localStorage.getItem("tv_theme")||"vetclinic"; }catch{ return "vetclinic"; }
+    try{ return localStorage.getItem("tv_theme")||"official"; }catch{ return "official"; }
   });
   const changeTheme = (id)=>{ setTheme(id); try{ localStorage.setItem("tv_theme",id); }catch{} };
 
@@ -1278,7 +1294,7 @@ export default function App() {
       <div style={{position:"relative",zIndex:1}}>
         {view==="board" && <PublicBoard employees={employees} records={records} gSch={gSch} clinic={clinic} onLogin={()=>setView("login")}/>}
         {view==="login" && <Login employees={employees} err={err} clinic={clinic} onLogin={login} onRetry={loadAll} onBoard={()=>setView("board")}/>}
-        {view==="dash"  && <Dash  user={user} empList={employees} records={records} location={location} gSch={gSch} clinic={clinic} setRec={setRec} onReloadRec={reloadRec} onReloadEmp={reloadEmp} onLogout={logout} showToast={showToast}/>}
+        {view==="dash"  && <Dash  solid={th.id==="official"} user={user} empList={employees} records={records} location={location} gSch={gSch} clinic={clinic} setRec={setRec} onReloadRec={reloadRec} onReloadEmp={reloadEmp} onLogout={logout} showToast={showToast}/>}
         {view==="admin" && <AdminPanel user={user} employees={employees} records={records} shifts={shifts} location={location} gSch={gSch} clinic={clinic} onReloadAll={loadAll} onReloadRec={reloadRec} onLogout={logout} showToast={showToast}/>}
       </div>
     </div>
@@ -1288,6 +1304,7 @@ export default function App() {
 // ─── Public Status Board (ไม่ต้อง login) ────────────────────────────────────────
 function PublicBoard({ employees, records, gSch, clinic, onLogin }) {
   const [now, setNow] = useState(new Date());
+  const [flt, setFlt] = useState("all");
   useEffect(()=>{
     const t=setInterval(()=>setNow(new Date()),1000);
     return()=>clearInterval(t);
@@ -1317,29 +1334,37 @@ function PublicBoard({ employees, records, gSch, clinic, onLogin }) {
   };
 
   return(
-    <div style={{maxWidth:480,margin:"0 auto",padding:"16px 14px 80px",minHeight:"100vh"}}>
+    <div style={{maxWidth:480,margin:"0 auto",padding:"0 14px 90px",minHeight:"100vh"}}>
       {/* Header */}
-      <div style={{textAlign:"center",marginBottom:20}}>
-        <div style={{width:60,height:60,background:"var(--accBg)",border:"2px solid var(--acc)",borderRadius:18,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 10px",fontSize:30}}>🐾</div>
-        <div style={{fontSize:18,fontWeight:800,color:"var(--tx)"}}>{clinic?.name||"คลินิคท่านาสัตวแพทย์"}</div>
-        <div style={{color:"var(--tx2)",fontSize:11,letterSpacing:3,textTransform:"uppercase",marginTop:2}}>สถานะทีมงาน</div>
-        <div className="mono" style={{fontSize:36,fontWeight:700,color:"var(--acc)",marginTop:10,letterSpacing:3}}>
-          {now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Bangkok"})}
-        </div>
-        <div style={{color:"var(--tx2)",fontSize:12,marginTop:4}}>
-          {now.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Bangkok"})}
+      <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:"0 0 32px 32px",padding:"26px 22px 66px",margin:"0 -14px",border:"1px solid var(--br)",borderTop:"none",backdropFilter:"blur(18px)"}}>
+        <div style={{fontSize:12,color:"var(--hdrTx2)"}}>{clinic?.name||"โรงพยาบาลสัตว์ท่านาเว็ท"} · {now.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Bangkok"})}</div>
+        <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",marginTop:4}}>
+          <div style={{fontSize:24,fontWeight:700}}>สถานะทีมงาน</div>
+          <div className="mono" style={{fontSize:22,fontWeight:600,letterSpacing:2}}>
+            {now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Bangkok"})}
+          </div>
         </div>
       </div>
 
-      {/* Summary pills */}
-      <div style={{display:"flex",gap:7,justifyContent:"center",marginBottom:20,flexWrap:"wrap"}}>
+      {/* Summary card */}
+      <div className="card" style={{margin:"-42px 4px 14px",padding:"14px 10px",display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,boxShadow:"var(--shadow2)"}}>
         {[
-          {l:`🟢 ทำงาน ${groups.working.length}`,c:"var(--acc)",bg:"var(--accBg)"},
-          {l:`☕ พัก ${groups.break.length}`,c:"var(--yellow)",bg:"var(--yellowBg)"},
-          {l:`✅ เลิกงาน ${groups.done.length}`,c:"var(--tx2)",bg:"var(--card2)"},
-          {l:`⬜ ยังไม่เข้า ${groups.absent.length}`,c:"var(--tx3)",bg:"transparent"},
+          {n:groups.working.length,l:"ทำงาน",c:"var(--acc)"},
+          {n:groups.break.length,l:"พัก",c:"var(--yellow)"},
+          {n:groups.done.length,l:"เลิกงาน",c:"var(--tx2)"},
+          {n:groups.absent.length,l:"ยังไม่เข้า",c:"var(--tx3)"},
         ].map((p,i)=>(
-          <span key={i} className="pill" style={{background:p.bg,color:p.c,border:`1px solid ${p.c}30`,fontSize:12,padding:"5px 14px"}}>{p.l}</span>
+          <div key={i} style={{textAlign:"center",padding:"4px 0"}}>
+            <div className="mono" style={{fontSize:26,fontWeight:700,color:p.c,lineHeight:1.1}}>{p.n}</div>
+            <div style={{fontSize:12,color:"var(--tx2)"}}>{p.l}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filter chips */}
+      <div style={{display:"flex",gap:8,overflowX:"auto",marginBottom:14,paddingBottom:2}}>
+        {[["all","ทั้งหมด"],["working","ทำงาน"],["break","พัก"],["done","เลิกงาน"],["absent","ยังไม่เข้า"]].map(([k,lb])=>(
+          <button key={k} onClick={()=>setFlt(k)} aria-pressed={flt===k} style={{flexShrink:0,minHeight:40,padding:"0 16px",borderRadius:999,fontSize:13,fontWeight:600,background:flt===k?"var(--acc)":"var(--card)",color:flt===k?"#fff":"var(--tx2)",border:`1px solid ${flt===k?"var(--acc)":"var(--br)"}`,boxShadow:flt===k?"0 6px 14px var(--accBg)":"var(--shadow)"}}>{lb}</button>
         ))}
       </div>
 
@@ -1350,7 +1375,7 @@ function PublicBoard({ employees, records, gSch, clinic, onLogin }) {
         {key:"done",    title:"✅ เลิกงานแล้ว",   col:"var(--tx2)"},
         {key:"absent",  title:"⬜ ยังไม่เข้างาน", col:"var(--tx3)"},
       ].map(({key,title,col})=>{
-        const list = groups[key];
+        const list = (flt==="all"||flt===key) ? groups[key] : [];
         if(list.length===0) return null;
         return(
           <div key={key} style={{marginBottom:16}}>
@@ -1844,6 +1869,12 @@ function CatWalker() {
 
 // ─── Birthday Popup ─────────────────────────────────────────────────────────────
 
+const _ico = (d) => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>);
+const IC_IN    = _ico(<><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></>);
+const IC_BREAK = _ico(<><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 1v3M10 1v3M14 1v3"/></>);
+const IC_PLAY  = _ico(<path d="M6 4l14 8-14 8z"/>);
+const IC_OUT   = _ico(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></>);
+
 function Login({employees,err,clinic,onLogin,onRetry,onBoard}){
   const SK_ID  = "tv_id";
   const SK_PIN = "tv_pin";
@@ -1906,20 +1937,20 @@ function Login({employees,err,clinic,onLogin,onRetry,onBoard}){
   };
 
   return(
-    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div style={{width:"100%",maxWidth:360,animation:shake?"shake .4s":""}}>
+    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",paddingBottom:24}}>
+      <div style={{width:"100%",maxWidth:440,animation:shake?"shake .4s":""}}>
         {/* Brand */}
-        <div style={{textAlign:"center",marginBottom:28}}>
-          <div style={{width:80,height:80,background:"var(--accBg)",border:"2px solid var(--acc)",borderRadius:24,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 16px",fontSize:40,boxShadow:"0 0 40px var(--accBg)"}}>🐾</div>
-          <div style={{fontSize:22,fontWeight:800,color:"var(--tx)"}}>{clinic?.name||"คลินิคท่านาสัตวแพทย์"}</div>
-          <div style={{color:"var(--tx2)",fontSize:11,marginTop:3,letterSpacing:3,textTransform:"uppercase"}}>Staff Portal</div>
-          <div className="mono" style={{fontSize:52,fontWeight:600,color:"var(--acc)",marginTop:16,letterSpacing:4,lineHeight:1}}>
+        <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:"0 0 32px 32px",padding:"40px 22px 92px",textAlign:"center",border:"1px solid var(--br)",borderTop:"none",backdropFilter:"blur(18px)"}}>
+          <div style={{width:68,height:68,background:"var(--accBg)",border:"1.5px solid var(--acc)",borderRadius:22,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px",fontSize:34,boxShadow:"0 10px 22px rgba(0,0,0,.22)"}}>🐾</div>
+          <div style={{fontSize:22,fontWeight:700,color:"var(--hdrTx)"}}>{clinic?.name||"โรงพยาบาลสัตว์ท่านาเว็ท"}</div>
+          <div style={{color:"var(--hdrTx2)",fontSize:12,marginTop:3}}>ระบบลงเวลาพนักงาน · Staff Portal</div>
+          <div className="mono" style={{fontSize:40,fontWeight:600,color:"var(--hdrTx)",marginTop:16,letterSpacing:3,lineHeight:1}}>
             {now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Bangkok"})}
           </div>
-          <div style={{color:"var(--tx2)",fontSize:12,marginTop:6}}>{now.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Bangkok"})}</div>
+          <div style={{color:"var(--hdrTx2)",fontSize:12,marginTop:6}}>{now.toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Bangkok"})}</div>
         </div>
 
-        <div className="card" style={{padding:"26px 26px 22px",position:"relative",overflow:"visible",marginTop:24}}>
+        <div className="card" style={{padding:"22px 20px 20px",position:"relative",overflow:"visible",margin:"-60px 18px 0",boxShadow:"var(--shadow2)"}}>
           <CatPeek/>
           <CatPeek side="right"/>
           {err&&<div style={{background:"var(--redBg)",border:"1px solid var(--red)",borderRadius:10,padding:"10px 14px",marginBottom:16,fontSize:12,color:"var(--red)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
@@ -2146,7 +2177,7 @@ function HolidayCalendar({ records, employees, gSch }) {
   );
 }
 
-function Dash({user,empList,records,location,gSch,clinic,setRec,onReloadRec,onReloadEmp,onLogout,showToast}){
+function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRec,onReloadEmp,onLogout,showToast}){
   const[tab,setTab]=useState("checkin");
   const[gps,setGps]=useState("idle"); // idle|checking|ok|err|far
   const[gpsAt,setGpsAt]=useState(null);  // timestamp ที่ตรวจสอบพิกัด
@@ -2482,23 +2513,23 @@ function Dash({user,empList,records,location,gSch,clinic,setRec,onReloadRec,onRe
   const wsArr    = s ? Object.entries(typeof me.weekSchedule==="object"?me.weekSchedule||{}:{}) : [];
 
   return(
-    <div style={{maxWidth:500,margin:"0 auto",padding:"12px 12px 80px"}}>
+    <div style={{maxWidth:500,margin:"0 auto",padding:"12px 12px 110px"}}>
       {showEmoji&&<EmojiPicker value={pf.avatar} onChange={av=>setPf({...pf,avatar:av})} onClose={()=>setShowEmoji(false)}/>}
 
       {/* Topbar */}
-      <div className="card2" style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"11px 14px",marginBottom:12}}>
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <div style={{width:40,height:40,background:"var(--accBg)",border:"1.5px solid var(--acc)",borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}><AvatarImg src={me.avatar} size={40}/></div>
-          <div>
-            <div style={{fontSize:14,fontWeight:700,color:"var(--tx)",lineHeight:1.3}}>{me.name}</div>
-            <div style={{fontSize:11,color:"var(--tx2)"}}>{me.position||me.id}{me.department?` · ${me.department}`:""}</div>
+      <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:28,padding:"16px 16px 70px",display:"flex",alignItems:"center",justifyContent:"space-between",border:"1px solid var(--br)",backdropFilter:"blur(18px)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:12,minWidth:0}}>
+          <div style={{width:44,height:44,background:"var(--accBg)",border:"1.5px solid var(--acc)",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}><AvatarImg src={me.avatar} size={44}/></div>
+          <div style={{minWidth:0}}>
+            <div style={{fontSize:16,fontWeight:700,color:"var(--hdrTx)",lineHeight:1.3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{me.name}</div>
+            <div style={{fontSize:12,color:"var(--hdrTx2)"}}>{me.position||me.id}{me.department?` · ${me.department}`:""}</div>
           </div>
         </div>
-        <button onClick={onLogout} style={{background:"var(--card2)",color:"var(--tx2)",border:"1px solid var(--br)",padding:"6px 12px",fontSize:12}}>ออก</button>
+        <button onClick={onLogout} style={{background:"var(--hdrBtn)",color:"var(--hdrTx)",border:"1px solid var(--br2)",padding:"8px 14px",fontSize:13,borderRadius:12,minHeight:40}}>ออก</button>
       </div>
 
       {/* Clock card */}
-      <div className="card" style={{padding:"20px",marginBottom:10,textAlign:"center",position:"relative",overflow:"hidden"}}>
+      <div className="card" style={{padding:"20px",margin:"-48px 8px 10px",textAlign:"center",position:"relative",overflow:"hidden",boxShadow:"var(--shadow2)"}}>
         <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:"linear-gradient(90deg,transparent,var(--acc),var(--acc2),transparent)"}}/>
         <div className="mono" style={{fontSize:54,fontWeight:600,color:"var(--acc)",letterSpacing:4,lineHeight:1}}>
           {now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Bangkok"})}
@@ -2570,14 +2601,16 @@ function Dash({user,empList,records,location,gSch,clinic,setRec,onReloadRec,onRe
         </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{display:"flex",gap:5,marginBottom:12}}>
-        {[["checkin","🕐","เช็คอิน"],["history","📋","ประวัติ"],["leave","🌿","ใบลา"],["calendar","📅","ปฏิทิน"],["profile","👤","โปรไฟล์"]].map(([k,ic,lb])=>(
-          <button key={k} onClick={()=>setTab(k)} style={{flex:1,padding:"9px 4px",background:tab===k?"var(--accBg)":"var(--card2)",color:tab===k?"var(--acc)":"var(--tx2)",border:`1px solid ${tab===k?"var(--acc)":"var(--br)"}`,borderRadius:10,fontSize:11,fontWeight:tab===k?700:400}}>
-            <span style={{display:"block",fontSize:16,marginBottom:2}}>{ic}</span>{lb}
-          </button>
-        ))}
-      </div>
+      {/* Bottom navigation */}
+      <nav aria-label="เมนูหลัก" style={{position:"fixed",left:0,right:0,bottom:0,zIndex:300,display:"flex",justifyContent:"center",pointerEvents:"none"}}>
+        <div style={{width:"100%",maxWidth:500,display:"grid",gridTemplateColumns:"repeat(5,1fr)",padding:"8px 8px 14px",background:"var(--card)",backdropFilter:"blur(22px)",borderRadius:"24px 24px 0 0",boxShadow:"0 -6px 20px rgba(15,42,67,.10)",border:"1px solid var(--br)",borderBottom:"none",pointerEvents:"auto"}}>
+          {[["checkin","🕐","เช็คอิน"],["history","📋","ประวัติ"],["leave","🌿","ใบลา"],["calendar","📅","ปฏิทิน"],["profile","👤","โปรไฟล์"]].map(([k,ic,lb])=>(
+            <button key={k} onClick={()=>setTab(k)} aria-current={tab===k?"page":undefined} style={{background:"none",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:2,padding:"6px 0",minHeight:48,color:tab===k?"var(--acc)":"var(--tx2)",fontSize:11,fontWeight:tab===k?700:500,borderRadius:12,transform:"none"}}>
+              <span style={{fontSize:20,lineHeight:1.2,filter:tab===k?"none":"grayscale(.7)",opacity:tab===k?1:.8}}>{ic}</span>{lb}
+            </button>
+          ))}
+        </div>
+      </nav>
 
       {/* CHECKIN TAB */}
       {tab==="checkin"&&(
@@ -2665,35 +2698,30 @@ function Dash({user,empList,records,location,gSch,clinic,setRec,onReloadRec,onRe
             </button>
           </div>
 
-          {/* Check buttons */}
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
+          {/* Action buttons 2x2 — handlers / can-rules unchanged */}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
             {[
-              {lb:"เช็คอิน",sub:"▶ เข้างาน",can:canIn,done:hasCI,time:localCI||effectiveRec.checkIn,col:"var(--acc)",bg:"var(--accBg)",fn:doIn},
-              {lb:"เช็คเอาท์",sub:onBreak?"⏸ กำลังพักอยู่":"■ ออกงาน",can:canOut,done:hasCO,time:localCO||effectiveRec.checkOut,col:"var(--red)",bg:"var(--redBg)",fn:doOut},
-            ].map(b=>(
-              <button key={b.lb} onClick={b.fn} disabled={!b.can} style={{padding:"24px 12px",borderRadius:16,textAlign:"center",background:b.can?b.bg:"var(--card2)",color:b.can?b.col:"var(--tx3)",border:`1.5px solid ${b.can?b.col:"var(--br)"}`,opacity:b.done&&!b.can?.55:1,boxShadow:b.can?`0 4px 24px ${b.bg}`:"none",transition:"all .2s"}}>
-                <div style={{fontSize:12,fontWeight:600,letterSpacing:.5,marginBottom:6,opacity:.75}}>{b.sub}</div>
-                <div style={{fontWeight:800,fontSize:16}}>{b.lb}</div>
-                {b.done&&<div className="mono" style={{fontSize:12,marginTop:6,opacity:.75}}>{ft(b.time)}</div>}
-                {busy&&b.can&&<div style={{fontSize:10,marginTop:4,color:"var(--tx3)"}}>⏳ กำลังบันทึก...</div>}
-              </button>
-            ))}
+              {k:"in",  lb:"เช็คอิน",  sub:"Check in",  can:canIn,         done:hasCI, time:localCI||effectiveRec.checkIn,                                 col:"var(--acc)",    fill:"#0B7A75", glow:"rgba(11,122,117,.35)", fn:doIn,         ic:IC_IN},
+              {k:"bs",  lb:hasBS?"พักอยู่":"เริ่มพัก",     sub:"Start break", can:canBreakStart, done:hasBS, time:localBS||effectiveRec.breakStart||svrRec?.breakStart, col:"var(--yellow)", fill:"#B45309", glow:"rgba(180,83,9,.32)",   fn:doBreakStart, ic:IC_BREAK},
+              {k:"be",  lb:hasBE?"กลับแล้ว":"กลับมาแล้ว", sub:"End break",   can:canBreakEnd,   done:hasBE, time:localBE||effectiveRec.breakEnd||svrRec?.breakEnd,     col:"var(--acc2)",   fill:"#1D4ED8", glow:"rgba(29,78,216,.32)",  fn:doBreakEnd,   ic:IC_PLAY},
+              {k:"out", lb:"เช็คเอาท์", sub:onBreak?"กำลังพักอยู่":"Check out", can:canOut, done:hasCO, time:localCO||effectiveRec.checkOut,                   col:"var(--red)",    fill:"#B42318", glow:"rgba(180,35,24,.30)",  fn:doOut,        ic:IC_OUT},
+            ].map(b=>{
+              const on = b.can;
+              const look = on
+                ? (solid ? {background:b.fill,color:"#fff",border:"none",boxShadow:`0 10px 20px ${b.glow}`} : {background:"var(--card2)",color:b.col,border:`1.5px solid ${b.col}`,boxShadow:`0 4px 24px ${b.col}33`})
+                : {background:"var(--card2)",color:b.done?b.col:"var(--tx3)",border:"1px solid var(--br)",boxShadow:"none"};
+              return(
+                <button key={b.k} onClick={b.fn} disabled={!on} style={{borderRadius:20,padding:"14px 16px",minHeight:100,display:"flex",flexDirection:"column",alignItems:"flex-start",justifyContent:"space-between",textAlign:"left",transition:"all .2s",opacity:(!on&&b.done)?.8:undefined,...look}}>
+                  <span style={{display:"flex",width:34,height:34,borderRadius:11,alignItems:"center",justifyContent:"center",background:on?(solid?"rgba(255,255,255,.22)":"var(--card)"):"rgba(128,128,128,.14)"}}>{b.ic}</span>
+                  <span style={{display:"block"}}>
+                    <span style={{display:"block",fontSize:17,fontWeight:700}}>{b.lb}</span>
+                    <span style={{display:"block",fontSize:12,opacity:.85}}>{b.done&&b.time?<span className="mono">{ft(b.time)}</span>:b.sub}</span>
+                    {busy&&on&&<span style={{display:"block",fontSize:10,opacity:.8}}>⏳ กำลังบันทึก...</span>}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          {/* Break button */}
-          {hasCI&&!hasCO&&(
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
-              <button onClick={doBreakStart} disabled={!canBreakStart} style={{padding:"14px 12px",borderRadius:14,textAlign:"center",background:hasBS?"var(--yellowBg)":canBreakStart?"var(--yellowBg)":"var(--card2)",color:hasBS?"var(--yellow)":canBreakStart?"var(--yellow)":"var(--tx3)",border:`1.5px solid ${hasBS||canBreakStart?"var(--yellow)":"var(--br)"}`,opacity:hasBS&&!canBreakStart?.75:1,transition:"all .2s"}}>
-                <div style={{fontSize:18,marginBottom:4}}>{hasBS?"☕":"🍵"}</div>
-                <div style={{fontWeight:700,fontSize:13}}>{hasBS?"พักอยู่":"เริ่มพัก"}</div>
-                {hasBS&&<div className="mono" style={{fontSize:11,marginTop:3,opacity:.8}}>{ft(localBS||effectiveRec.breakStart||svrRec?.breakStart)}</div>}
-              </button>
-              <button onClick={doBreakEnd} disabled={!canBreakEnd} style={{padding:"14px 12px",borderRadius:14,textAlign:"center",background:canBreakEnd?"rgba(134,239,172,.15)":hasBE?"var(--accBg)":"var(--card2)",color:canBreakEnd?"#16a34a":hasBE?"var(--acc)":"var(--tx3)",border:`1.5px solid ${canBreakEnd?"#16a34a":hasBE?"var(--acc)":"var(--br)"}`,opacity:hasBE&&!canBreakEnd?.75:1,transition:"all .2s"}}>
-                <div style={{fontSize:18,marginBottom:4}}>{hasBE?"✅":"🔙"}</div>
-                <div style={{fontWeight:700,fontSize:13}}>{hasBE?"กลับแล้ว":"กลับมาแล้ว"}</div>
-                {hasBE&&<div className="mono" style={{fontSize:11,marginTop:3,opacity:.8}}>{ft(localBE||effectiveRec.breakEnd||svrRec?.breakEnd)}</div>}
-              </button>
-            </div>
-          )}
 
           {!s&&<div style={{background:"var(--yellowBg)",border:"1px solid var(--yellow)50",borderRadius:10,padding:"10px 14px",marginBottom:10,fontSize:12,color:"var(--yellow)",textAlign:"center"}}>📅 วันนี้ไม่มีตารางงาน — ตรวจสอบกับ Admin</div>}
           {gps==="idle"&&<div style={{textAlign:"center",fontSize:12,color:"var(--tx3)",marginTop:10}}>กดตรวจสอบพิกัดก่อนเช็คอิน/เอาท์</div>}
@@ -3731,7 +3759,7 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
                 <div><label className="lbl">Latitude</label><input type="number" step="0.00001" value={lf.lat} onChange={e=>setLf({...lf,lat:e.target.value})}/></div>
                 <div><label className="lbl">Longitude</label><input type="number" step="0.00001" value={lf.lng} onChange={e=>setLf({...lf,lng:e.target.value})}/></div>
               </div>
-              <div><label className="lbl">รัศมี: {lf.radius} ม.</label><input type="range" min="50" max="1000" step="25" value={lf.radius} onChange={e=>setLf({...lf,radius:e.target.value})}/></div>
+              <div><label className="lbl">รัศมี: {lf.radius} ม.</label><input type="range" min="5" max="1000" step="5" value={lf.radius} onChange={e=>setLf({...lf,radius:e.target.value})}/></div>
             </div>
             <button onClick={()=>save("location",{name:lf.name,lat:+lf.lat,lng:+lf.lng,radius:+lf.radius})} disabled={busy} style={{marginTop:16,background:"linear-gradient(135deg,var(--acc),var(--acc2))",color:"#fff",padding:"11px 24px",fontWeight:700,borderRadius:10}}>{busy?"กำลังบันทึก...":"บันทึกพิกัด"}</button>
           </div>
