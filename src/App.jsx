@@ -1441,7 +1441,7 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
   const hasBE    = !!(localBE || effectiveRec.breakEnd   || svrRec?.breakEnd);
   const canIn    = gps==="ok" && !hasCI && !busy; // อนุญาตเช็คอินแม้มีใบลา (override ได้)
   const onBreak  = hasBS && !hasBE;   // กำลังพักอยู่จริงๆ
-  const canOut   = gps==="ok" && hasCI && !hasCO && !onBreak && !busy; // ออกได้ถ้าไม่ได้พักอยู่
+  const canOut   = gps==="ok" && hasCI && !hasCO && hasBE && !onBreak && !busy; // ออกได้หลังกลับจากพักแล้วเท่านั้น
   const canBreakStart = gps==="ok" && hasCI && !hasCO && !hasBS && !busy;
   const canBreakEnd   = gps==="ok" && onBreak && !busy;
   const breakMins = dm(localBS||effectiveRec.breakStart, localBE||effectiveRec.breakEnd);
@@ -1572,7 +1572,7 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
               {k:"in",  lb:"เช็คอิน",  sub:"Check in",  can:canIn,         done:hasCI, time:localCI||effectiveRec.checkIn,                                 col:"var(--acc)",    fill:"#0B7A75", glow:"rgba(11,122,117,.35)", fn:doIn,         ic:IC_IN},
               {k:"bs",  lb:hasBS?"พักอยู่":"เริ่มพัก",     sub:"Start break", can:canBreakStart, done:hasBS, time:localBS||effectiveRec.breakStart||svrRec?.breakStart, col:"var(--yellow)", fill:"#B45309", glow:"rgba(180,83,9,.32)",   fn:doBreakStart, ic:IC_BREAK},
               {k:"be",  lb:hasBE?"กลับแล้ว":"กลับมาแล้ว", sub:"End break",   can:canBreakEnd,   done:hasBE, time:localBE||effectiveRec.breakEnd||svrRec?.breakEnd,     col:"var(--acc2)",   fill:"#1D4ED8", glow:"rgba(29,78,216,.32)",  fn:doBreakEnd,   ic:IC_PLAY},
-              {k:"out", lb:"เช็คเอาท์", sub:onBreak?"กำลังพักอยู่":"Check out", can:canOut, done:hasCO, time:localCO||effectiveRec.checkOut,                   col:"var(--red)",    fill:"#B42318", glow:"rgba(180,35,24,.30)",  fn:doOut,        ic:IC_OUT},
+              {k:"out", lb:"เช็คเอาท์", sub:onBreak?"กำลังพักอยู่":(hasCI&&!hasCO&&!hasBE)?"ออกได้หลังกลับจากพัก":"Check out", can:canOut, done:hasCO, time:localCO||effectiveRec.checkOut,                   col:"var(--red)",    fill:"#B42318", glow:"rgba(180,35,24,.30)",  fn:doOut,        ic:IC_OUT},
             ].map(b=>{
               const on = b.can;
               const look = on
