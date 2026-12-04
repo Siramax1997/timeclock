@@ -380,7 +380,41 @@ const TV = t => ({
 const BRAND_TYPE = "โรงพยาบาลสัตว์";
 const BRAND_NAME = "ท่านาเว็ท";
 const BRAND_FULL = BRAND_TYPE + BRAND_NAME;
-const BrandLogo = ({size=72}) => (
+// ─── คริสต์มาส (เปิดอัตโนมัติ 1–25 ธ.ค. ตามเวลาไทย) ───
+const xmasInfo = () => {
+  const d = new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Bangkok"}));
+  const m = d.getMonth()+1, day = d.getDate();
+  if (m!==12 || day>25) return {on:false,isDay:false,left:0};
+  return {on:true, isDay:day===25, left:25-day, eve:day===24};
+};
+const Snowfall = ({count=26}) => (
+  <div aria-hidden="true" style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none",borderRadius:"inherit"}}>
+    {Array.from({length:count}).map((_,i)=>{
+      const sz = 3 + (i*7)%5;
+      return <span key={i} style={{position:"absolute",top:-12,left:`${(i*37)%100}%`,width:sz,height:sz,borderRadius:"50%",background:"#fff",opacity:.35+((i*13)%6)/10,
+        animation:`tvSnow ${7+(i*11)%7}s linear ${-((i*5)%12)}s infinite`,"--dx":`${((i%2)?1:-1)*(10+(i*3)%22)}px`}}/>;
+    })}
+  </div>
+);
+const XmasPopup = ({name,onClose}) => {
+  useEffect(()=>{ const t=setTimeout(onClose,12000); return()=>clearTimeout(t); },[]);
+  return(
+    <div style={{position:"fixed",inset:0,zIndex:800,display:"flex",alignItems:"center",justifyContent:"center",padding:20,background:"rgba(6,18,30,.72)",backdropFilter:"blur(10px)",animation:"fd .3s ease"}} onClick={onClose}>
+      <div style={{position:"relative",overflow:"hidden",maxWidth:340,width:"100%",padding:"34px 26px 26px",textAlign:"center",borderRadius:26,background:"linear-gradient(160deg,#12324f,#0F2A43 60%,#0B3B3A)",color:"#fff",boxShadow:"0 24px 60px rgba(0,0,0,.45)",border:"1px solid rgba(255,255,255,.18)",animation:"pop .4s ease"}} onClick={e=>e.stopPropagation()}>
+        <Snowfall count={22}/>
+        <div style={{position:"relative"}}>
+          <div style={{display:"flex",justifyContent:"center"}}><BrandLogo size={72} xmas/></div>
+          <div style={{fontSize:13,letterSpacing:".2em",color:"#B9C7D6",marginTop:14}}>MERRY CHRISTMAS</div>
+          <div style={{fontSize:24,fontWeight:800,margin:"4px 0 8px"}}>🎄 สุขสันต์วันคริสต์มาส</div>
+          {name&&<div style={{fontSize:16,fontWeight:700,color:"#7FE0D6",marginBottom:6}}>{name}</div>}
+          <div style={{fontSize:13,color:"#D5E3EE",lineHeight:1.8,marginBottom:18}}>ขอบคุณที่ดูแลน้องๆ สัตว์ป่วยทุกตัวตลอดปีนี้<br/>ขอให้มีความสุข สุขภาพแข็งแรงนะครับ 🎁</div>
+          <button onClick={onClose} style={{background:"linear-gradient(135deg,#D64545,#B42318)",color:"#fff",padding:"11px 30px",borderRadius:999,fontWeight:700,fontSize:14,border:"none",boxShadow:"0 8px 20px rgba(180,35,24,.45)"}}>ขอบคุณครับ 🎅</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+const BrandLogo = ({size=72,xmas=false}) => (
   <svg width={size} height={size} viewBox="0 0 96 96" role="img" aria-label={BRAND_FULL} style={{display:"block",filter:"drop-shadow(0 10px 18px rgba(0,0,0,.30))"}}>
     <defs>
       <linearGradient id="bl_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#12A39B"/><stop offset="1" stopColor="#0B6B63"/></linearGradient>
@@ -396,6 +430,12 @@ const BrandLogo = ({size=72}) => (
       <path d="M48 41c-11 0-20 9-20 17 0 6 4.5 9.5 10 9.5 3.6 0 6-1.4 10-1.4s6.4 1.4 10 1.4c5.5 0 10-3.500 10-9.500 0-8-9-17-20-17z"/>
     </g>
     <path d="M44 50h8v5.500h5.500v8H52V69h-8v-5.500h-5.500v-8H44z" fill="#0B6B63"/>
+    {xmas && <g transform="rotate(-14 48 14)">
+      <path d="M22 26c2-13 14-21 28-19 8 1 14 5 18 11l-5 9z" fill="#D64545" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round"/>
+      <path d="M66 14c8-1 14 3 16 9" fill="none" stroke="#D64545" strokeWidth="6" strokeLinecap="round"/>
+      <circle cx="84" cy="25" r="6.5" fill="#fff"/>
+      <rect x="17" y="24" width="52" height="11" rx="5.500" fill="#fff"/>
+    </g>}
   </svg>
 );
 const AvatarImg = ({src, size=40, style={}}) => {
@@ -426,6 +466,7 @@ button:disabled{opacity:.45;transform:none;cursor:not-allowed;filter:none}
 .spin{animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 @keyframes shake{0%,100%{transform:translateX(0)}30%,70%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes tvSnow{0%{transform:translate3d(0,-10px,0)}100%{transform:translate3d(var(--dx,12px),420px,0)}}
 @keyframes pop{0%{transform:scale(.85) translateX(-50%);opacity:0}100%{transform:scale(1) translateX(-50%);opacity:1}}
 table{border-collapse:collapse;width:100%}
 th{padding:9px 14px;text-align:left;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--acc);background:var(--card2);border-bottom:1px solid var(--br);font-weight:700}
@@ -628,6 +669,7 @@ export default function App() {
   },[]);
 
   const [showBday, setShowBday] = useState(false);
+  const [showXmas, setShowXmas] = useState(false);
   const [bdayUser, setBdayUser] = useState(null);
 
   const login = u => {
@@ -643,6 +685,15 @@ export default function App() {
         const age = !isNaN(birthYear) && birthYear > 1900 ? new Date().getFullYear() - birthYear : null;
         setBdayUser({...u, _age: age});
         setShowBday(true);
+      }
+    }
+    { // ป๊อปอัพคริสต์มาส 24–25 ธ.ค. วันละครั้งต่อเครื่อง
+      const x = xmasInfo();
+      if (x.isDay || x.eve) {
+        try {
+          const k = "tv_xmas_"+(x.isDay?"25":"24");
+          if (!localStorage.getItem(k)) { localStorage.setItem(k,"1"); setShowXmas(true); }
+        } catch { setShowXmas(true); }
       }
     }
     setUser(u); setView(u.role==="admin"?"admin":"dash");
@@ -667,6 +718,7 @@ export default function App() {
         <BirthdayPopup name={bdayUser.name} avatar={bdayUser.avatar} age={bdayUser._age}
           onClose={()=>setShowBday(false)}/>
       )}
+      {showXmas && <XmasPopup name={user?.name} onClose={()=>setShowXmas(false)}/>}
       <div style={{position:"relative",zIndex:1}}>
         {view==="board" && <PublicBoard employees={employees} records={records} gSch={gSch} clinic={clinic} onLogin={()=>setView("login")}/>}
         {view==="login" && <Login employees={employees} err={err} clinic={clinic} onLogin={login} onRetry={loadAll} onBoard={()=>setView("board")}/>}
@@ -837,6 +889,7 @@ const NAV_PATHS = {
 const IC_OUT   = _ico(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></>);
 
 function Login({employees,err,clinic,onLogin,onRetry,onBoard}){
+  const xm = xmasInfo();
   const SK_ID  = "tv_id";
   const SK_PIN = "tv_pin";
   const SK_REM = "tv_remember";
@@ -901,11 +954,15 @@ function Login({employees,err,clinic,onLogin,onRetry,onBoard}){
     <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",paddingBottom:24}}>
       <div style={{width:"100%",maxWidth:440,animation:shake?"shake .4s":""}}>
         {/* Brand */}
-        <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:"0 0 32px 32px",padding:"40px 22px 92px",textAlign:"center",border:"1px solid var(--br)",borderTop:"none",backdropFilter:"blur(18px)"}}>
-          <div style={{display:"flex",justifyContent:"center",margin:"0 auto 12px"}}><BrandLogo size={84}/></div>
+        <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:"0 0 32px 32px",padding:"40px 22px 92px",textAlign:"center",border:"1px solid var(--br)",borderTop:"none",backdropFilter:"blur(18px)",position:"relative",overflow:"hidden"}}>
+          {xm.on&&<Snowfall/>}
+          <div style={{display:"flex",justifyContent:"center",margin:"0 auto 12px",position:"relative"}}><BrandLogo size={84} xmas={xm.on}/></div>
           <div style={{fontSize:12,letterSpacing:".32em",textIndent:".32em",fontWeight:600,color:"var(--hdrTx2)",marginBottom:2}}>{BRAND_TYPE}</div>
           <div style={{fontSize:22,fontWeight:700,color:"var(--hdrTx)"}}>{BRAND_NAME}</div>
           <div style={{color:"var(--hdrTx2)",fontSize:12,marginTop:3}}>ระบบลงเวลาพนักงาน · Staff Portal</div>
+          {xm.on&&<div style={{display:"inline-block",marginTop:12,padding:"6px 16px",borderRadius:999,background:"rgba(214,69,69,.22)",border:"1px solid rgba(255,255,255,.28)",fontSize:13,fontWeight:700,color:"#fff"}}>
+            {xm.isDay?"🎄 สุขสันต์วันคริสต์มาส! Merry Christmas 🎅":xm.eve?"🎄 คืนนี้คริสต์มาสอีฟ 🎁":`🎅 อีก ${xm.left} วันถึงคริสต์มาส 🎄`}
+          </div>}
           <div className="mono" style={{fontSize:40,fontWeight:600,color:"var(--hdrTx)",marginTop:16,letterSpacing:3,lineHeight:1}}>
             {now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"Asia/Bangkok"})}
           </div>
