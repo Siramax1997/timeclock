@@ -438,6 +438,24 @@ const BrandLogo = ({size=72,xmas=false}) => (
     </g>}
   </svg>
 );
+// ─── Splash screen (หน้าเปิดแอป) ───
+const SPLASH_MS = 1800; // เวลาโชว์ขั้นต่ำ (มิลลิวินาที) แก้ตรงนี้ได้
+const Splash = ({fade=false,intro=true,onSkip}) => {
+  const xm = xmasInfo();
+  return(
+    <div onClick={onSkip} style={{position:"fixed",inset:0,zIndex:2000,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:0,
+      background:"radial-gradient(120% 90% at 50% 20%,#17406a 0%,#0F2A43 55%,#0A1D30 100%)",color:"#fff",overflow:"hidden",
+      opacity:fade?0:1,transition:"opacity .45s ease",pointerEvents:fade?"none":"auto"}}>
+      {xm.on&&<Snowfall count={30}/>}
+      <div style={{fontSize:13,letterSpacing:".34em",textIndent:".34em",fontWeight:600,color:"#B9C7D6",animation:intro?"fd .6s ease .25s both":"none"}}>{BRAND_TYPE}</div>
+      <div style={{marginTop:2,fontSize:30,fontWeight:800,animation:intro?"fd .6s ease .35s both":"none"}}>{BRAND_NAME}</div>
+      <div style={{marginTop:6,fontSize:12,color:"#B9C7D6",animation:intro?"fd .6s ease .5s both":"none"}}>ระบบลงเวลาพนักงาน · Staff Portal</div>
+      <div style={{marginTop:34,width:150,height:4,borderRadius:99,background:"rgba(255,255,255,.16)",overflow:"hidden"}}>
+        <div style={{height:"100%",width:"100%",borderRadius:99,background:"linear-gradient(90deg,#12A39B,#7FE0D6)",transformOrigin:"left",animation:`tvSplashBar ${SPLASH_MS}ms ease-out both`}}/>
+      </div>
+    </div>
+  );
+};
 const AvatarImg = ({src, size=40, style={}}) => {
   const isImg = src && src.startsWith("http");
   return isImg
@@ -467,6 +485,8 @@ button:disabled{opacity:.45;transform:none;cursor:not-allowed;filter:none}
 @keyframes shake{0%,100%{transform:translateX(0)}30%,70%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 @keyframes tvSnow{0%{transform:translate3d(0,-10px,0)}100%{transform:translate3d(var(--dx,12px),420px,0)}}
+@keyframes tvSplashPop{0%{transform:scale(.5);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes tvSplashBar{0%{transform:scaleX(.04)}100%{transform:scaleX(1)}}
 @keyframes pop{0%{transform:scale(.85) translateX(-50%);opacity:0}100%{transform:scale(1) translateX(-50%);opacity:1}}
 table{border-collapse:collapse;width:100%}
 th{padding:9px 14px;text-align:left;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--acc);background:var(--card2);border-bottom:1px solid var(--br);font-weight:700}
@@ -640,6 +660,12 @@ export default function App() {
   const [user,     setUser]   = useState(null);
   const [view,     setView]   = useState("board"); // เริ่มที่หน้าสถานะทีมก่อน
   const [loading,  setLoad]   = useState(true);
+  const [splashOn, setSplashOn] = useState(true);
+  const [splashFade, setSplashFade] = useState(false);
+  const [splashMin, setSplashMin] = useState(false);
+  useEffect(()=>{ const t=setTimeout(()=>setSplashMin(true),SPLASH_MS); return()=>clearTimeout(t); },[]);
+  useEffect(()=>{ if(!splashOn||loading||!splashMin) return; setSplashFade(true); const t=setTimeout(()=>setSplashOn(false),450); return()=>clearTimeout(t); },[loading,splashMin,splashOn]);
+  const skipSplash = ()=>{ if(!loading){ setSplashMin(true); } };
   const [err,      setErr]    = useState("");
   const [toast,    setToast]  = useState(null);
   const th = THEMES[0];
@@ -703,16 +729,16 @@ export default function App() {
   const ws = { ...TV(th), minHeight:"100vh", position:"relative", background:"var(--bg)", color:"var(--tx)" };
 
   if(loading) return(
-    <div style={{...ws,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100vh",gap:14}}>
+    <div style={ws}>
       <style>{CSS}</style>
-      <div style={{width:46,height:46,border:"3px solid var(--br2)",borderTopColor:"var(--acc)",borderRadius:"50%"}} className="spin"/>
-      <div style={{color:"var(--tx2)",fontSize:12,letterSpacing:3,textTransform:"uppercase"}}>กำลังโหลด...</div>
+      <Splash/>
     </div>
   );
 
   return(
     <div style={ws}>
       <style>{CSS}</style>
+      {splashOn && <Splash fade={splashFade} intro={false} onSkip={skipSplash}/>}
       <Toast msg={toast}/>
       {showBday && bdayUser && (
         <BirthdayPopup name={bdayUser.name} avatar={bdayUser.avatar} age={bdayUser._age}
@@ -2945,4 +2971,4 @@ function EmpModal({emp,gSch,records,busy,onSave,onClose,showToast}){
       </div>
     </div>
   );
-} 
+}
