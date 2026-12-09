@@ -1378,6 +1378,27 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
     showToast(true,"ปิดการแจ้งเตือนแล้ว");
   };
 
+  const [testing,setTesting] = useState(false);
+  const testPush = async () => {
+    if(testing) return;
+    setTesting(true);
+    try{
+      await subscribeToPush(); // ลงทะเบียนเครื่องนี้ใหม่ก่อน กัน subscription หลุด
+      const r = await fetch(`${SB_URL}/functions/v1/send-notifications`,{method:"POST",
+        headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`},
+        body:JSON.stringify({test:true,empId:user.id})});
+      const j = await r.json();
+      if(!j.success) showToast(false,"ทดสอบไม่สำเร็จ: "+(j.error||r.status));
+      else if(!j.devices) showToast(false,"ไม่พบเครื่องที่ลงทะเบียน — ลองปิดแล้วเปิดแจ้งเตือนใหม่");
+      else{
+        const bad=(j.results||[]).filter(x=>!x.ok);
+        if(bad.length) showToast(false,`ส่งไม่สำเร็จ ${bad.length}/${j.devices} เครื่อง (${bad[0].status||""} ${bad[0].error||""})`);
+        else showToast(true,`ส่งแล้ว ${j.devices} เครื่อง — ลองล็อกหน้าจอแล้วดู 🔒`);
+      }
+    }catch(e){ showToast(false,"ทดสอบไม่สำเร็จ: "+String(e)); }
+    setTesting(false);
+  };
+
   // Auto-subscribe อีกครั้งถ้าเคยเปิดไว้แล้ว (กันกรณี subscription หลุด)
   useEffect(()=>{
     if(notifyOn && Notification?.permission==="granted") subscribeToPush();
@@ -1964,6 +1985,10 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
                     <div>⚠️ พักเกินเวลา — เตือนกลับเข้างาน</div>
                     <div>🔔 ใกล้เวลาเลิกงาน (ตามกะของคุณ)</div>
                   </div>
+                  <button onClick={testPush} disabled={testing} style={{marginTop:12,width:"100%",padding:"11px 0",borderRadius:12,border:"1px solid var(--acc)",background:"var(--accBg)",color:"var(--acc)",fontWeight:700,fontSize:13,opacity:testing?.6:1}}>
+                    {testing?"กำลังส่ง...":"🔔 ส่งแจ้งเตือนทดสอบ"}
+                  </button>
+                  <div style={{fontSize:11,color:"var(--tx3)",marginTop:6,lineHeight:1.6}}>กดแล้วล็อกหน้าจอโทรศัพท์ไว้ รอสักครู่ แจ้งเตือนควรเด้งขึ้นมา</div>
                 </>
               ) : (
                 <div>เปิดเพื่อรับแจ้งเตือนเวลาเข้างาน พักเบรก และเลิกงานอัตโนมัติ (ต้องเปิดแอปค้างไว้)</div>
