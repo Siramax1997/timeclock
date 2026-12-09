@@ -504,7 +504,7 @@ input[type=time]{font-family:'JetBrains Mono',monospace;font-size:13px}
 function Toast({msg}){
   if(!msg)return null;
   return(
-    <div style={{position:"fixed",bottom:100,left:"50%",zIndex:9999,background:msg.ok?"var(--acc)":"var(--red)",backdropFilter:"blur(14px)",color:"#fff",padding:"11px 22px",borderRadius:50,fontSize:13,fontWeight:600,boxShadow:"0 8px 32px rgba(0,0,0,.2)",animation:"pop .2s ease",whiteSpace:"nowrap",maxWidth:"88vw",textAlign:"center",display:"flex",alignItems:"center",gap:8}}>
+    <div style={{position:"fixed",bottom:100,left:"50%",zIndex:9999,background:msg.ok?"var(--acc)":"var(--red)",backdropFilter:"blur(14px)",color:"#fff",padding:"11px 22px",borderRadius:50,fontSize:13,fontWeight:600,boxShadow:"0 8px 32px rgba(0,0,0,.2)",animation:"pop .2s ease",transform:"translateX(-50%)",width:"max-content",whiteSpace:"normal",wordBreak:"break-word",lineHeight:1.5,maxWidth:"88vw",textAlign:"center",display:"flex",alignItems:"center",gap:8}}>
       {msg.ok?"✓":"✗"} {msg.txt}
     </div>
   );
@@ -669,7 +669,7 @@ export default function App() {
   const [err,      setErr]    = useState("");
   const [toast,    setToast]  = useState(null);
   const th = THEMES[0];
-  const showToast = useCallback((ok,txt)=>{ setToast({ok,txt}); setTimeout(()=>setToast(null),4000); },[]);
+  const showToast = useCallback((ok,txt)=>{ setToast({ok,txt}); setTimeout(()=>setToast(null),ok?4000:9000); },[]);
 
   const loadAll = useCallback(async()=>{
     setLoad(true); setErr("");
