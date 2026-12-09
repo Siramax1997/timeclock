@@ -1585,7 +1585,7 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
             </span>}
           </div>
           <div style={{display:"flex",alignItems:"baseline",gap:8}}>
-            <span style={{fontSize:48,lineHeight:1,fontWeight:700,letterSpacing:-1,fontVariantNumeric:"tabular-nums"}}>{now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"})}</span>
+            <span style={{fontSize:48,lineHeight:1,fontWeight:700,letterSpacing:-1,fontVariantNumeric:"tabular-nums"}}>{now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"})}<span style={{fontSize:30,fontWeight:600,color:"var(--acc)",letterSpacing:0}}>:{now.toLocaleTimeString("th-TH",{second:"2-digit",timeZone:"Asia/Bangkok"}).padStart(2,"0")}</span></span>
             <span style={{fontSize:15,color:"var(--tx2)"}}>น.</span>
           </div>
           {/* GPS chip */}
@@ -1598,7 +1598,9 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
                 return <span style={{fontSize:11,opacity:.75,marginLeft:8,fontVariantNumeric:"tabular-nums"}}>⏱ {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")}</span>;
               })()}
             </span>
-            <button onClick={checkGPS} disabled={gps==="checking"} style={{flexShrink:0,background:"var(--card)",color:"var(--tx)",border:"1px solid var(--br2)",padding:"0 12px",minHeight:36,fontSize:12,fontWeight:600,borderRadius:10}}>{gps==="ok"?"ตรวจใหม่":"ตรวจสอบพิกัด"}</button>
+            <button onClick={checkGPS} disabled={gps==="checking"} style={gps==="ok"
+              ?{flexShrink:0,background:"var(--card)",color:"var(--acc)",border:"1px solid var(--acc)",padding:"0 12px",minHeight:36,fontSize:12,fontWeight:700,borderRadius:10}
+              :{flexShrink:0,background:"linear-gradient(135deg,#12A39B,#0B6B63)",color:"#fff",border:"none",padding:"0 16px",minHeight:38,fontSize:13,fontWeight:700,borderRadius:11,boxShadow:"0 6px 14px rgba(11,122,117,.38), inset 0 1px 0 rgba(255,255,255,.3)",opacity:gps==="checking"?.7:1}}>{gps==="ok"?"ตรวจใหม่":"ตรวจสอบพิกัด"}</button>
           </div>
           {/* Break / leave badges */}
           {((hasBS&&!hasBE)||hasBE||todRec?.leaveStatus)&&<div style={{display:"flex",flexWrap:"wrap",gap:6}}>
