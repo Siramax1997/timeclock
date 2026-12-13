@@ -2474,6 +2474,348 @@ function Dashboard({ employees, records, gSch }) {
 }
 
 // ─── Admin Panel ──────────────────────────────────────────────────────────────
+// ─── รายงานเวลาทำงาน (Timesheet) — สำหรับทำเงินเดือน ─────────────────────────
+// ใช้กติกาเดียวกับทั้งแอป: ชม.ทำงานสุทธิ = (ออก − เข้า) − พัก (หักขั้นต่ำตามโควต้าพัก)
+// OT ใช้ calcOT เดิม · สาย = เข้าเกินเวลาเริ่ม + ผ่อนผัน (นับนาทีจากเวลาเริ่มกะ)
+const LEAVE_TH = {sick:"ลาป่วย",personal:"ลากิจ",vacation:"ลาพักร้อน",holiday:"ลานักขัตฤกษ์"};
+const minsOfDay = iso => { const d=new Date(iso); return d.getHours()*60+d.getMinutes(); };
+const hdec = m => ((m||0)/60).toFixed(2);
+const hmz = m => m ? hm(m) : "—";
+const monthDates = ym => { const [y,m]=ym.split("-").map(Number); const n=new Date(y,m,0).getDate(); return Array.from({length:n},(_,i)=>`${ym}-${String(i+1).padStart(2,"0")}`); };
+const fmtMonthTH = ym => { const [y,m]=ym.split("-").map(Number); return new Date(y,m-1,15).toLocaleDateString("th-TH",{month:"long",year:"numeric"}); };
+
+const ATT_KIND = {
+  work:        { c:"var(--acc)",    bg:"var(--accBg)" },
+  late:        { c:"var(--yellow)", bg:"var(--yellowBg)" },
+  early:       { c:"var(--orange)", bg:"var(--orangeBg)" },
+  working:     { c:"var(--acc)",    bg:"var(--accBg)" },
+  incomplete:  { c:"var(--orange)", bg:"var(--orangeBg)" },
+  holidayWork: { c:"var(--purple)", bg:"var(--purpleBg)" },
+  leave:       { c:"var(--purple)", bg:"var(--purpleBg)" },
+  leavePending:{ c:"var(--yellow)", bg:"var(--yellowBg)" },
+  absent:      { c:"var(--red)",    bg:"var(--redBg)" },
+  off:         { c:"var(--tx3)",    bg:"transparent" },
+  notyet:      { c:"var(--tx2)",    bg:"transparent" },
+  future:      { c:"var(--tx3)",    bg:"transparent" },
+};
+
+// คำนวณ 1 คน 1 วัน
+const attDay = (date, emp, rec, gSch) => {
+  const s = getScheduleForDate(date, emp, gSch);
+  const r = rec || {};
+  const t = today();
+  const o = { date, emp, s, in:r.checkIn||null, out:r.checkOut||null, bStart:r.breakStart||null, bEnd:r.breakEnd||null,
+    breakMins:dm(r.breakStart,r.breakEnd), workMins:0, lateMins:0, earlyMins:0, otMins:0, holMins:0, overBreak:0,
+    leave:null, leaveStatus:null, kind:"", label:"" };
+  const leaveLbl = r.leaveType ? (LEAVE_TH[r.leaveType]||"ลา") : "";
+  if (r.leaveType) { o.leave=r.leaveType; o.leaveStatus=r.leaveStatus||"pending"; }
+
+  if (r.checkIn) {
+    if (s) {
+      const cin = minsOfDay(r.checkIn), st = timeToMins(s.startTime);
+      if (cin > st + (s.graceMins??15)) o.lateMins = cin - st;
+    }
+    if (!r.checkOut) {
+      o.kind = date < t ? "incomplete" : "working";
+      o.label = date < t ? "ลืมเช็คเอาท์" : "กำลังทำงาน";
+    } else if (!s) {
+      // มาทำงานวันหยุด → นับเป็นชั่วโมงวันหยุดแยกไว้
+      o.workMins = Math.max(0, (dm(r.checkIn,r.checkOut)||0) - (o.breakMins||0));
+      o.holMins = o.workMins;
+      o.kind = "holidayWork"; o.label = "ทำงานวันหยุด";
+    } else {
+      const c = calcOT(r.checkIn, r.checkOut, r.breakStart, r.breakEnd, s);
+      o.workMins = Math.max(0, c?.net||0); o.otMins = c?.ot||0; o.overBreak = c?.overBreak||0;
+      const end = timeToMins(s.endTime), cout = minsOfDay(r.checkOut);
+      if (cout < end) o.earlyMins = end - cout;
+      o.kind = o.lateMins ? "late" : o.earlyMins ? "early" : "work";
+      o.label = o.lateMins&&o.earlyMins ? "สาย+ออกก่อน" : o.lateMins ? "มาสาย" : o.earlyMins ? "ออกก่อนเวลา" : "ปกติ";
+    }
+    if (leaveLbl) o.label += ` · ${leaveLbl}`;
+    return o;
+  }
+  if (r.leaveType && o.leaveStatus !== "rejected") {
+    o.kind = o.leaveStatus==="approved" ? "leave" : "leavePending";
+    o.label = leaveLbl + (o.leaveStatus==="approved" ? "" : " (รออนุมัติ)");
+    return o;
+  }
+  if (!s)            { o.kind="off";    o.label="วันหยุด"; }
+  else if (date < t) { o.kind="absent"; o.label = r.leaveType ? `ขาดงาน (${leaveLbl}ไม่อนุมัติ)` : "ขาดงาน"; }
+  else if (date===t) { o.kind="notyet"; o.label="ยังไม่เข้างาน"; }
+  else               { o.kind="future"; o.label=""; }
+  return o;
+};
+
+const attSum = days => days.reduce((a,d)=>{
+  if (d.s && d.kind!=="future") a.sched++;
+  if (d.in) a.present++;
+  if (d.kind==="absent") a.absent++;
+  if (d.kind==="leave") { a.leave++; a.leaveBy[d.leave]=(a.leaveBy[d.leave]||0)+1; }
+  if (d.kind==="leavePending") a.leavePending++;
+  if (d.kind==="incomplete") a.incomplete++;
+  if (d.lateMins)  { a.lateN++;  a.late  += d.lateMins; }
+  if (d.earlyMins) { a.earlyN++; a.early += d.earlyMins; }
+  a.work += d.workMins; a.ot += d.otMins; a.hol += d.holMins; a.overBreak += d.overBreak;
+  return a;
+},{sched:0,present:0,absent:0,leave:0,leaveBy:{},leavePending:0,incomplete:0,lateN:0,late:0,earlyN:0,early:0,work:0,ot:0,hol:0,overBreak:0});
+
+const downloadCSV = (name, rows) => {
+  const q = v => { const s = v==null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8;"}));
+  a.download = name; a.click();
+};
+const DETAIL_HEAD = ["วันที่","วัน","รหัส","ชื่อ","ตำแหน่ง","กะ","เข้างาน","ออกงาน","เริ่มพัก","เลิกพัก","พัก(นาที)","ชม.ทำงาน","ชม.ทำงาน(ทศนิยม)","สาย(นาที)","ออกก่อน(นาที)","OT","OT(ทศนิยม)","ทำงานวันหยุด(ทศนิยม)","สถานะ"];
+const detailRow = d => [d.date, DAYS_TH[new Date(d.date+"T12:00:00").getDay()], d.emp.id, d.emp.name, d.emp.position||"",
+  d.s?`${d.s.startTime}-${d.s.endTime}`:"หยุด", d.in?ft(d.in):"", d.out?ft(d.out):"", d.bStart?ft(d.bStart):"", d.bEnd?ft(d.bEnd):"",
+  d.breakMins??"", d.workMins?hm(d.workMins):"", hdec(d.workMins), d.lateMins||0, d.earlyMins||0, d.otMins?hm(d.otMins):"", hdec(d.otMins), hdec(d.holMins), d.label];
+const SUM_HEAD = ["รหัส","ชื่อ","ตำแหน่ง","แผนก","วันทำงานตามตาราง","วันมาทำงาน","ขาดงาน","ลาป่วย","ลากิจ","ลาพักร้อน","ลานักขัตฤกษ์","ลารออนุมัติ","สาย(ครั้ง)","สาย(นาที)","ออกก่อน(ครั้ง)","ออกก่อน(นาที)","ลืมเช็คเอาท์","ชม.ทำงานรวม","ชม.ทำงานรวม(ทศนิยม)","OT รวม","OT(ทศนิยม)","ทำงานวันหยุด(ทศนิยม)","พักเกิน(นาที)"];
+const sumRow = (e,s) => [e.id,e.name,e.position||"",e.department||"",s.sched,s.present,s.absent,s.leaveBy.sick||0,s.leaveBy.personal||0,s.leaveBy.vacation||0,s.leaveBy.holiday||0,s.leavePending,
+  s.lateN,s.late,s.earlyN,s.early,s.incomplete,hm(s.work),hdec(s.work),s.ot?hm(s.ot):"0:00",hdec(s.ot),hdec(s.hol),s.overBreak];
+
+function AttPill({d}){
+  if(!d.label) return <span style={{color:"var(--tx3)"}}>—</span>;
+  const k = ATT_KIND[d.kind]||ATT_KIND.off;
+  return <span className="pill" style={{color:k.c,background:k.bg,whiteSpace:"nowrap"}}>{d.label}</span>;
+}
+function EmpCell({e,sub}){
+  return(
+    <div style={{display:"flex",alignItems:"center",gap:10,minWidth:150}}>
+      <div style={{width:32,height:32,borderRadius:10,background:"var(--card2)",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}><AvatarImg src={e.avatar} size={32}/></div>
+      <div style={{minWidth:0}}>
+        <div style={{fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{e.name}</div>
+        <div style={{fontSize:11,color:"var(--tx3)"}}>{sub??e.id}</div>
+      </div>
+    </div>
+  );
+}
+function Kpi({label,value,sub,color="var(--tx)"}){
+  return(
+    <div className="card2" style={{padding:"12px 14px"}}>
+      <div style={{fontSize:11,color:"var(--tx2)",marginBottom:4}}>{label}</div>
+      <div className="mono" style={{fontSize:20,fontWeight:700,color,lineHeight:1.1}}>{value}</div>
+      {sub&&<div style={{fontSize:10,color:"var(--tx3)",marginTop:3}}>{sub}</div>}
+    </div>
+  );
+}
+
+function TimesheetReport({ employees, records, gSch }){
+  const staff = employees.filter(e=>e.role!=="admin");
+  const [mode,setMode]   = useState("day");      // day | month
+  const [date,setDate]   = useState(today());
+  const [month,setMonth] = useState(today().slice(0,7));
+  const [empId,setEmpId] = useState("all");
+
+  const moveDay = n => { const d=new Date(date+"T12:00:00"); d.setDate(d.getDate()+n); setDate(d.toLocaleDateString("en-CA")); };
+  const moveMonth = n => { const [y,m]=month.split("-").map(Number); const d=new Date(y,m-1+n,1); setMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`); };
+  const openEmpMonth = (id, ym) => { setMode("month"); setEmpId(id); if(ym) setMonth(ym); };
+
+  const dates   = monthDates(month);
+  const empDays = e => dates.map(d=>attDay(d,e,records[d]?.[e.id],gSch));
+
+  const navBtn = {background:"var(--card2)",border:"1px solid var(--br2)",color:"var(--tx)",width:40,minHeight:44,fontSize:16,flexShrink:0};
+  const segBtn = on => ({padding:"8px 16px",minHeight:38,fontSize:13,fontWeight:700,background:on?"var(--card)":"transparent",color:on?"var(--acc)":"var(--tx2)",boxShadow:on?"var(--shadow)":"none"});
+  const csvBtn = {background:"var(--accBg)",color:"var(--acc)",border:"1px solid var(--acc)",padding:"0 14px",minHeight:40,fontSize:12,fontWeight:700,whiteSpace:"nowrap"};
+  const num = {textAlign:"right",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"};
+  const mono = {fontFamily:"'JetBrains Mono',monospace",fontSize:12,whiteSpace:"nowrap"};
+
+  // ── Toolbar ──
+  const toolbar = (
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
+      <div style={{display:"flex",gap:4,padding:4,background:"var(--card2)",border:"1px solid var(--br)",borderRadius:12}}>
+        <button onClick={()=>setMode("day")}   style={segBtn(mode==="day")}>รายวัน</button>
+        <button onClick={()=>setMode("month")} style={segBtn(mode==="month")}>รายเดือน</button>
+      </div>
+      {mode==="day" ? (
+        <div style={{display:"flex",gap:6,alignItems:"center"}}>
+          <button onClick={()=>moveDay(-1)} style={navBtn} aria-label="วันก่อนหน้า">‹</button>
+          <input type="date" value={date} onChange={e=>e.target.value&&setDate(e.target.value)} style={{width:170,padding:"9px 12px"}}/>
+          <button onClick={()=>moveDay(1)} style={navBtn} aria-label="วันถัดไป">›</button>
+          {date!==today()&&<button onClick={()=>setDate(today())} style={{...navBtn,width:"auto",padding:"0 12px",fontSize:12}}>วันนี้</button>}
+        </div>
+      ) : (
+        <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+          <button onClick={()=>moveMonth(-1)} style={navBtn} aria-label="เดือนก่อนหน้า">‹</button>
+          <input type="month" value={month} onChange={e=>e.target.value&&setMonth(e.target.value)} style={{width:170,padding:"9px 12px"}}/>
+          <button onClick={()=>moveMonth(1)} style={navBtn} aria-label="เดือนถัดไป">›</button>
+          <select value={empId} onChange={e=>setEmpId(e.target.value)} style={{width:200,padding:"9px 12px"}}>
+            <option value="all">👥 ทุกคน (สรุป)</option>
+            {staff.map(e=><option key={e.id} value={e.id}>{e.name} · {e.id}</option>)}
+          </select>
+        </div>
+      )}
+    </div>
+  );
+
+  // ── รายวัน ──
+  if (mode==="day") {
+    const rows = staff.map(e=>attDay(date,e,records[date]?.[e.id],gSch));
+    const s = attSum(rows);
+    const offN = rows.filter(d=>d.kind==="off").length;
+    return(
+      <div className="fade">
+        {toolbar}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+          <div style={{fontSize:15,fontWeight:700}}>{new Date(date+"T12:00:00").toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div>
+          <button style={csvBtn} onClick={()=>downloadCSV(`timesheet_${date}.csv`,[DETAIL_HEAD,...rows.map(detailRow)])}>⬇ CSV วันนี้</button>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:8,marginBottom:12}}>
+          <Kpi label="มาทำงาน" value={`${s.present}/${s.sched||0}`} sub="คน / ตามตาราง" color="var(--acc)"/>
+          <Kpi label="มาสาย" value={s.lateN} sub={s.late?`รวม ${s.late} นาที`:" "} color={s.lateN?"var(--yellow)":"var(--tx3)"}/>
+          <Kpi label="ขาดงาน" value={s.absent} color={s.absent?"var(--red)":"var(--tx3)"}/>
+          <Kpi label="ลา" value={s.leave+s.leavePending} sub={s.leavePending?`รออนุมัติ ${s.leavePending}`:" "} color={s.leave+s.leavePending?"var(--purple)":"var(--tx3)"}/>
+          <Kpi label="วันหยุด" value={offN} color="var(--tx3)"/>
+          <Kpi label="ชม.ทำงานรวม" value={hm(s.work)} sub={s.ot?`OT ${hm(s.ot)}`:" "} color="var(--tx)"/>
+        </div>
+        <div className="card" style={{overflowX:"auto",padding:0}}>
+          <table style={{minWidth:900}}>
+            <thead><tr>
+              <th>พนักงาน</th><th>กะ</th><th>เข้า</th><th>ออก</th><th>พัก</th>
+              <th style={num}>ชม.ทำงาน</th><th style={num}>สาย</th><th style={num}>ออกก่อน</th><th style={num}>OT</th><th>สถานะ</th>
+            </tr></thead>
+            <tbody>
+              {rows.map(d=>(
+                <tr key={d.emp.id} onClick={()=>openEmpMonth(d.emp.id,date.slice(0,7))} style={{cursor:"pointer",opacity:d.kind==="off"?.6:1}} title="ดูรายเดือนของคนนี้">
+                  <td><EmpCell e={d.emp}/></td>
+                  <td style={mono}>{d.s?`${d.s.startTime}–${d.s.endTime}`:"หยุด"}</td>
+                  <td style={{...mono,color:d.lateMins?"var(--yellow)":"var(--tx)"}}>{d.in?ft(d.in):"—"}</td>
+                  <td style={{...mono,color:d.earlyMins?"var(--orange)":"var(--tx)"}}>{d.out?ft(d.out):"—"}</td>
+                  <td style={mono}>{d.bStart?`${ft(d.bStart)}–${d.bEnd?ft(d.bEnd):"…"}`:"—"}{d.breakMins!=null&&<span style={{color:d.overBreak?"var(--red)":"var(--tx3)",marginLeft:6}}>({d.breakMins}น.)</span>}</td>
+                  <td style={{...num,...mono,fontWeight:700}}>{hmz(d.workMins)}</td>
+                  <td style={{...num,...mono,color:d.lateMins?"var(--yellow)":"var(--tx3)"}}>{d.lateMins?`${d.lateMins}น.`:"—"}</td>
+                  <td style={{...num,...mono,color:d.earlyMins?"var(--orange)":"var(--tx3)"}}>{d.earlyMins?`${d.earlyMins}น.`:"—"}</td>
+                  <td style={{...num,...mono,color:d.otMins?"var(--orange)":"var(--tx3)"}}>{hmz(d.otMins)}</td>
+                  <td><AttPill d={d}/></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={{fontSize:11,color:"var(--tx3)",marginTop:8}}>กดที่ชื่อพนักงานเพื่อดูรายงานทั้งเดือนของคนนั้น</div>
+      </div>
+    );
+  }
+
+  // ── รายเดือน: สรุปทุกคน ──
+  const sel = staff.find(e=>e.id===empId);
+  if (!sel) {
+    const all = staff.map(e=>{ const days=empDays(e); return {e,days,s:attSum(days)}; });
+    const tot = attSum(all.flatMap(x=>x.days));
+    return(
+      <div className="fade">
+        {toolbar}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+          <div style={{fontSize:15,fontWeight:700}}>สรุปเวลาทำงาน · {fmtMonthTH(month)}</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            <button style={csvBtn} onClick={()=>downloadCSV(`payroll_summary_${month}.csv`,[SUM_HEAD,...all.map(x=>sumRow(x.e,x.s))])}>⬇ CSV สรุปเงินเดือน</button>
+            <button style={{...csvBtn,background:"var(--card2)",color:"var(--tx2)",borderColor:"var(--br2)"}} onClick={()=>downloadCSV(`timesheet_${month}_all.csv`,[DETAIL_HEAD,...all.flatMap(x=>x.days.filter(d=>d.kind!=="future").map(detailRow))])}>⬇ CSV รายวันทุกคน</button>
+          </div>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:8,marginBottom:12}}>
+          <Kpi label="ชม.ทำงานรวม" value={hm(tot.work)} sub={`${hdec(tot.work)} ชม.`}/>
+          <Kpi label="OT รวม" value={tot.ot?hm(tot.ot):"0:00"} sub={`${hdec(tot.ot)} ชม.`} color="var(--orange)"/>
+          <Kpi label="มาสาย" value={`${tot.lateN} ครั้ง`} sub={`รวม ${tot.late} นาที`} color={tot.lateN?"var(--yellow)":"var(--tx3)"}/>
+          <Kpi label="ขาดงาน" value={`${tot.absent} วัน`} color={tot.absent?"var(--red)":"var(--tx3)"}/>
+          <Kpi label="ลา" value={`${tot.leave} วัน`} sub={tot.leavePending?`รออนุมัติ ${tot.leavePending}`:" "} color={tot.leave?"var(--purple)":"var(--tx3)"}/>
+          <Kpi label="ลืมเช็คเอาท์" value={`${tot.incomplete} ครั้ง`} sub="ต้องแก้ก่อนปิดงวด" color={tot.incomplete?"var(--orange)":"var(--tx3)"}/>
+        </div>
+        <div className="card" style={{overflowX:"auto",padding:0}}>
+          <table style={{minWidth:960}}>
+            <thead><tr>
+              <th>พนักงาน</th><th style={num}>มา/ตาราง</th><th style={num}>ขาด</th><th style={num}>ลา</th>
+              <th style={num}>สาย</th><th style={num}>ออกก่อน</th><th style={num}>ลืมออก</th>
+              <th style={num}>ชม.ทำงาน</th><th style={num}>OT</th><th style={num}>วันหยุด</th><th></th>
+            </tr></thead>
+            <tbody>
+              {all.map(({e,s})=>(
+                <tr key={e.id} onClick={()=>setEmpId(e.id)} style={{cursor:"pointer"}}>
+                  <td><EmpCell e={e} sub={[e.id,e.position].filter(Boolean).join(" · ")}/></td>
+                  <td style={{...num,...mono}}>{s.present}/{s.sched}</td>
+                  <td style={{...num,...mono,color:s.absent?"var(--red)":"var(--tx3)"}}>{s.absent||"—"}</td>
+                  <td style={{...num,...mono,color:s.leave?"var(--purple)":"var(--tx3)"}}>{s.leave||"—"}{s.leavePending?<span style={{color:"var(--yellow)"}}> +{s.leavePending}⏳</span>:null}</td>
+                  <td style={{...num,...mono,color:s.lateN?"var(--yellow)":"var(--tx3)"}}>{s.lateN?`${s.lateN} (${s.late}น.)`:"—"}</td>
+                  <td style={{...num,...mono,color:s.earlyN?"var(--orange)":"var(--tx3)"}}>{s.earlyN?`${s.earlyN} (${s.early}น.)`:"—"}</td>
+                  <td style={{...num,...mono,color:s.incomplete?"var(--orange)":"var(--tx3)"}}>{s.incomplete||"—"}</td>
+                  <td style={{...num,...mono,fontWeight:700}}>{hm(s.work)}</td>
+                  <td style={{...num,...mono,color:s.ot?"var(--orange)":"var(--tx3)"}}>{hmz(s.ot)}</td>
+                  <td style={{...num,...mono,color:s.hol?"var(--purple)":"var(--tx3)"}}>{hmz(s.hol)}</td>
+                  <td style={{color:"var(--acc)",fontWeight:700}}>›</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={{fontSize:11,color:"var(--tx3)",marginTop:8,lineHeight:1.7}}>
+          ชม.ทำงาน = เวลาออก − เข้า − เวลาพัก (หักขั้นต่ำตามโควต้าพัก) · OT ตามกติกาเดิมของแอป · "วันหยุด" = ชั่วโมงที่มาทำงานในวันหยุด · กดที่ชื่อเพื่อดูรายละเอียดรายวัน
+        </div>
+      </div>
+    );
+  }
+
+  // ── รายเดือน: รายคน (Timesheet) ──
+  const days = empDays(sel);
+  const s = attSum(days);
+  return(
+    <div className="fade">
+      {toolbar}
+      <div className="card" style={{padding:16,marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <button onClick={()=>setEmpId("all")} style={{...navBtn,width:36,minHeight:36}} aria-label="กลับไปสรุปทุกคน">‹</button>
+          <EmpCell e={sel} sub={[sel.id,sel.position,sel.department].filter(Boolean).join(" · ")}/>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+          <div style={{fontSize:13,color:"var(--tx2)"}}>Timesheet · {fmtMonthTH(month)}</div>
+          <button style={csvBtn} onClick={()=>downloadCSV(`timesheet_${month}_${sel.id}.csv`,[DETAIL_HEAD,...days.filter(d=>d.kind!=="future").map(detailRow),[],SUM_HEAD,sumRow(sel,s)])}>⬇ CSV</button>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:8,marginBottom:12}}>
+        <Kpi label="วันมาทำงาน" value={`${s.present}/${s.sched}`} sub="วัน / ตามตาราง" color="var(--acc)"/>
+        <Kpi label="ชม.ทำงานรวม" value={hm(s.work)} sub={`${hdec(s.work)} ชม.`}/>
+        <Kpi label="OT" value={s.ot?hm(s.ot):"0:00"} sub={`${hdec(s.ot)} ชม.`} color={s.ot?"var(--orange)":"var(--tx3)"}/>
+        <Kpi label="มาสาย" value={`${s.lateN} ครั้ง`} sub={`รวม ${s.late} นาที`} color={s.lateN?"var(--yellow)":"var(--tx3)"}/>
+        <Kpi label="ขาดงาน" value={`${s.absent} วัน`} color={s.absent?"var(--red)":"var(--tx3)"}/>
+        <Kpi label="ลา" value={`${s.leave} วัน`} sub={Object.entries(s.leaveBy).map(([k,v])=>`${LEAVE_TH[k]||k} ${v}`).join(" · ")||" "} color={s.leave?"var(--purple)":"var(--tx3)"}/>
+      </div>
+      <div className="card" style={{overflowX:"auto",padding:0}}>
+        <table style={{minWidth:920}}>
+          <thead><tr>
+            <th>วันที่</th><th>กะ</th><th>เข้า</th><th>ออก</th><th>พัก</th>
+            <th style={num}>ชม.ทำงาน</th><th style={num}>สาย</th><th style={num}>ออกก่อน</th><th style={num}>OT</th><th>สถานะ</th>
+          </tr></thead>
+          <tbody>
+            {days.map(d=>{
+              const dow = new Date(d.date+"T12:00:00").getDay();
+              const isToday = d.date===today();
+              return(
+                <tr key={d.date} style={{opacity:d.kind==="off"||d.kind==="future"?.55:1,background:isToday?"var(--accBg)":undefined}}>
+                  <td style={{whiteSpace:"nowrap"}}><span className="mono" style={{fontSize:12}}>{d.date.slice(8)}</span> <span style={{fontSize:12,color:dow===0||dow===6?"var(--red)":"var(--tx2)"}}>{DAYS_TH[dow]}</span></td>
+                  <td style={mono}>{d.s?`${d.s.startTime}–${d.s.endTime}`:"หยุด"}</td>
+                  <td style={{...mono,color:d.lateMins?"var(--yellow)":"var(--tx)"}}>{d.in?ft(d.in):"—"}</td>
+                  <td style={{...mono,color:d.earlyMins?"var(--orange)":"var(--tx)"}}>{d.out?ft(d.out):"—"}</td>
+                  <td style={mono}>{d.bStart?`${ft(d.bStart)}–${d.bEnd?ft(d.bEnd):"…"}`:"—"}{d.breakMins!=null&&<span style={{color:d.overBreak?"var(--red)":"var(--tx3)",marginLeft:6}}>({d.breakMins}น.)</span>}</td>
+                  <td style={{...num,...mono,fontWeight:700}}>{hmz(d.workMins)}</td>
+                  <td style={{...num,...mono,color:d.lateMins?"var(--yellow)":"var(--tx3)"}}>{d.lateMins?`${d.lateMins}น.`:"—"}</td>
+                  <td style={{...num,...mono,color:d.earlyMins?"var(--orange)":"var(--tx3)"}}>{d.earlyMins?`${d.earlyMins}น.`:"—"}</td>
+                  <td style={{...num,...mono,color:d.otMins?"var(--orange)":"var(--tx3)"}}>{hmz(d.otMins)}</td>
+                  <td><AttPill d={d}/></td>
+                </tr>
+              );
+            })}
+            <tr style={{background:"var(--card2)"}}>
+              <td colSpan={5} style={{fontWeight:700}}>รวมทั้งเดือน</td>
+              <td style={{...num,...mono,fontWeight:800}}>{hm(s.work)}</td>
+              <td style={{...num,...mono}}>{s.late?`${s.late}น.`:"—"}</td>
+              <td style={{...num,...mono}}>{s.early?`${s.early}น.`:"—"}</td>
+              <td style={{...num,...mono,fontWeight:700,color:s.ot?"var(--orange)":"var(--tx3)"}}>{hmz(s.ot)}</td>
+              <td style={{fontSize:12,color:"var(--tx2)"}}>{s.hol?`วันหยุด ${hm(s.hol)}`:""}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReloadAll,onReloadRec,onLogout,showToast}){
   const[tab,setTab]=useState("overview");
   const[date,setDate]=useState(today());
@@ -2602,13 +2944,16 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
 
       {/* Tabs */}
       <div style={{display:"flex",gap:5,marginBottom:14,overflowX:"auto",paddingBottom:2}}>
-        {[["dashboard","📈","Dashboard"],["overview","📊","ภาพรวม"],["leaves","📋","ใบลา"+(pendingLeaves.length>0?" ("+pendingLeaves.length+")":"")],["employees","👥","พนักงาน"],["shifts","📅","สลับวันหยุด"],["location","📍","พิกัด"],["schedule","🕐","ตารางงาน"],["clinicinfo","🐾","คลินิค"]].map(([k,ic,lb])=>(
+        {[["dashboard","📈","Dashboard"],["overview","📊","ภาพรวม"],["timesheet","🧾","รายงานเวลา"],["leaves","📋","ใบลา"+(pendingLeaves.length>0?" ("+pendingLeaves.length+")":"")],["employees","👥","พนักงาน"],["shifts","📅","สลับวันหยุด"],["location","📍","พิกัด"],["schedule","🕐","ตารางงาน"],["clinicinfo","🐾","คลินิค"]].map(([k,ic,lb])=>(
           <button key={k} onClick={()=>setTab(k)} style={{flex:"0 0 auto",padding:"8px 12px",background:tab===k?"var(--accBg)":"var(--card2)",color:tab===k?"var(--acc)":"var(--tx2)",border:`1px solid ${tab===k?"var(--acc)":"var(--br)"}`,borderRadius:10,fontSize:12,fontWeight:tab===k?700:400}}>{ic} {lb}</button>
         ))}
       </div>
 
       {/* DASHBOARD */}
       {tab==="dashboard"&&<Dashboard employees={employees} records={records} gSch={gSch}/>}
+
+      {/* TIMESHEET — รายงานเวลาทำงานสำหรับเงินเดือน */}
+      {tab==="timesheet"&&<TimesheetReport employees={employees} records={records} gSch={gSch}/>}
 
       {/* OVERVIEW */}
       {tab==="overview"&&(
