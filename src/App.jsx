@@ -376,6 +376,11 @@ const TV = t => ({
   "--shadow":t.shadow||"none","--shadow2":t.shadow2||"0 8px 24px rgba(0,0,0,.12)",
 });
 
+// สี header ช่วงคริสต์มาส (ใช้แทนกรมท่าอัตโนมัติ 1–25 ธ.ค.)
+const XMAS_HDR = {
+  hdrBg:"linear-gradient(160deg,#C62828 0%,#9E1B22 55%,#6E1018 100%)",
+  hdrTx:"#ffffff",hdrTx2:"#FAD4CF",hdrBtn:"rgba(255,255,255,.18)",
+};
 // ─── แบรนด์ (แก้ชื่อที่เดียวตรงนี้) ───
 const BRAND_TYPE = "โรงพยาบาลสัตว์";
 const BRAND_NAME = "ท่านาเว็ท";
@@ -726,7 +731,7 @@ export default function App() {
   };
   const logout = () => { setUser(null); setView("login"); };
 
-  const ws = { ...TV(th), minHeight:"100vh", position:"relative", background:"var(--bg)", color:"var(--tx)" };
+  const ws = { ...TV(xmasInfo().on?{...th,...XMAS_HDR}:th), minHeight:"100vh", position:"relative", background:"var(--bg)", color:"var(--tx)" };
 
   if(loading) return(
     <div style={ws}>
@@ -986,7 +991,7 @@ function Login({employees,err,clinic,onLogin,onRetry,onBoard}){
           <div style={{fontSize:12,letterSpacing:".32em",textIndent:".32em",fontWeight:600,color:"var(--hdrTx2)",marginBottom:2}}>{BRAND_TYPE}</div>
           <div style={{fontSize:22,fontWeight:700,color:"var(--hdrTx)"}}>{BRAND_NAME}</div>
           <div style={{color:"var(--hdrTx2)",fontSize:12,marginTop:3}}>ระบบลงเวลาพนักงาน · Staff Portal</div>
-          {xm.on&&<div style={{display:"inline-block",marginTop:12,padding:"6px 16px",borderRadius:999,background:"rgba(214,69,69,.22)",border:"1px solid rgba(255,255,255,.28)",fontSize:13,fontWeight:700,color:"#fff"}}>
+          {xm.on&&<div style={{display:"inline-block",marginTop:12,padding:"6px 16px",borderRadius:999,background:"rgba(255,255,255,.16)",border:"1px solid rgba(255,255,255,.35)",fontSize:13,fontWeight:700,color:"#fff"}}>
             {xm.isDay?"🎄 สุขสันต์วันคริสต์มาส! Merry Christmas 🎅":xm.eve?"🎄 คืนนี้คริสต์มาสอีฟ 🎁":`🎅 อีก ${xm.left} วันถึงคริสต์มาส 🎄`}
           </div>}
           <div className="mono" style={{fontSize:40,fontWeight:600,color:"var(--hdrTx)",marginTop:16,letterSpacing:3,lineHeight:1}}>
@@ -1580,7 +1585,8 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
       {showEmoji&&<EmojiPicker value={pf.avatar} onChange={av=>setPf({...pf,avatar:av})} onClose={()=>setShowEmoji(false)}/>}
 
       {/* Hero */}
-      <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:28,padding:tab==="checkin"?"18px 18px 76px":"18px 18px 20px",marginBottom:tab==="checkin"?0:14,display:"flex",flexDirection:"column",gap:16}}>
+      <div style={{background:"var(--hdrBg)",color:"var(--hdrTx)",borderRadius:28,padding:tab==="checkin"?"18px 18px 76px":"18px 18px 20px",marginBottom:tab==="checkin"?0:14,display:"flex",flexDirection:"column",gap:16,position:"relative",overflow:"hidden"}}>
+        {xmasInfo().on&&<Snowfall count={18}/>}
         <div style={{display:"flex",alignItems:"center",gap:12}}>
           <div style={{width:44,height:44,background:"var(--accBg)",border:"1.5px solid var(--acc)",borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}><AvatarImg src={me.avatar} size={44}/></div>
           <div style={{flexGrow:1,minWidth:0}}>
