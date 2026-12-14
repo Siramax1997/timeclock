@@ -294,7 +294,8 @@ const getScheduleForDate = (dateStr, emp, gSch) => {
     if (day && day.s && day.e) {               // มีตารางส่วนตัวสำหรับวันนี้
       return { startTime: day.s, endTime: day.e, ...baseExtra };
     }
-    // day === undefined = วันนี้ไม่ได้ set ใน weekSchedule → fall through to global
+    // ไม่มีวันนี้ใน weekSchedule = วันหยุด (ตัวแก้ไขตารางลบ key ออกเมื่อปิดวัน และหน้าโปรไฟล์ก็แสดงเป็นวันหยุด)
+    return null;
   }
 
   // Fallback: global schedule
@@ -615,30 +616,27 @@ function WeekScheduleEditor({ value, onChange, globalSch }) {
   const isActive = (dow) => ws[String(dow)] !== undefined;
 
   return (
-    <div>
+    <div style={{minWidth:0}}>
       <label className="lbl">ตารางงานรายวัน (กดวันเพื่อเปิด/ปิด)</label>
       <div style={{display:"grid",gap:8}}>
         {DAYS_TH.map((d,i) => {
           const on = isActive(i);
           const config = ws[String(i)] || {};
           return (
-            <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:on?"var(--accBg)":"var(--card2)",borderRadius:10,border:`1px solid ${on?"var(--acc)":"var(--br)"}`}}>
+            <div key={i} style={{display:"flex",minWidth:0,alignItems:"center",gap:10,padding:"10px 12px",background:on?"var(--accBg)":"var(--card2)",borderRadius:10,border:`1px solid ${on?"var(--acc)":"var(--br)"}`}}>
               <button onClick={()=>toggle(i)} style={{width:36,height:36,borderRadius:9,background:on?"var(--acc)":"rgba(128,128,128,.2)",color:on?"#fff":"var(--tx3)",border:"none",fontWeight:700,fontSize:12,flexShrink:0}}>
                 {d}
               </button>
               {on ? (
-                <div style={{display:"flex",gap:8,flex:1,alignItems:"center"}}>
-                  <div style={{flex:1}}>
+                <div style={{display:"flex",gap:6,flex:1,minWidth:0,alignItems:"center"}}>
+                  <div style={{flex:1,minWidth:0}}>
                     <div style={{fontSize:10,color:"var(--tx3)",marginBottom:3}}>เวลาเข้า</div>
-                    <input type="time" value={config.s||"08:30"} onChange={e=>setTime(i,"s",e.target.value)} style={{padding:"6px 10px",fontSize:13}}/>
+                    <input type="time" value={config.s||"08:30"} onChange={e=>setTime(i,"s",e.target.value)} style={{padding:"6px 8px",fontSize:13}}/>
                   </div>
                   <div style={{color:"var(--tx3)",fontSize:16,paddingTop:18}}>–</div>
-                  <div style={{flex:1}}>
-                    <div style={{fontSize:10,color:"var(--tx3)",marginBottom:3}}>เวลาออก</div>
-                    <input type="time" value={config.e||"17:30"} onChange={e=>setTime(i,"e",e.target.value)} style={{padding:"6px 10px",fontSize:13}}/>
-                  </div>
-                  <div style={{fontSize:11,color:"var(--tx2)",minWidth:50,textAlign:"right",paddingTop:18}}>
-                    {config.s&&config.e?hm((timeToMins(config.e)-timeToMins(config.s))):""} ชม.
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:10,color:"var(--tx3)",marginBottom:3,whiteSpace:"nowrap"}}>เวลาออก{config.s&&config.e?<span style={{color:"var(--tx2)"}}> · {hm(timeToMins(config.e)-timeToMins(config.s))} ชม.</span>:null}</div>
+                    <input type="time" value={config.e||"17:30"} onChange={e=>setTime(i,"e",e.target.value)} style={{padding:"6px 8px",fontSize:13}}/>
                   </div>
                 </div>
               ) : (
@@ -694,6 +692,10 @@ export default function App() {
   const reloadRec = useCallback(async()=>{
     const r = await call("getRecords");
     if(r.success) setRec(r.data||{});
+  },[]);
+  const reloadShifts = useCallback(async()=>{
+    const r = await call("getShifts");
+    if(r.success){ setShifts(r.data||[]); setShiftsMap(r.data||[]); }
   },[]);
   const reloadEmp = useCallback(async()=>{
     const r = await call("getEmployees");
@@ -754,7 +756,7 @@ export default function App() {
       <div style={{position:"relative",zIndex:1}}>
         {view==="board" && <PublicBoard employees={employees} records={records} gSch={gSch} clinic={clinic} onLogin={()=>setView("login")}/>}
         {view==="login" && <Login employees={employees} err={err} clinic={clinic} onLogin={login} onRetry={loadAll} onBoard={()=>setView("board")}/>}
-        {view==="dash"  && <Dash  solid={true} user={user} empList={employees} records={records} location={location} gSch={gSch} clinic={clinic} setRec={setRec} onReloadRec={reloadRec} onReloadEmp={reloadEmp} onLogout={logout} showToast={showToast}/>}
+        {view==="dash"  && <Dash  solid={true} user={user} empList={employees} records={records} location={location} gSch={gSch} clinic={clinic} setRec={setRec} onReloadRec={reloadRec} onReloadEmp={reloadEmp} onReloadShifts={reloadShifts} onLogout={logout} showToast={showToast}/>}
         {view==="admin" && <AdminPanel user={user} employees={employees} records={records} shifts={shifts} location={location} gSch={gSch} clinic={clinic} onReloadAll={loadAll} onReloadRec={reloadRec} onLogout={logout} showToast={showToast}/>}
       </div>
     </div>
@@ -913,7 +915,8 @@ const IC_BREAK = _ico(<><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4
 const IC_PLAY  = _ico(<path d="M6 4l14 8-14 8z"/>);
 const NAV_PATHS = {
   checkin: <><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></>,
-  leave:   <><path d="M3 5h18v16H3z"/><path d="M3 10h18M8 3v4M16 3v4"/></>,
+  leave:   <><path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M9 12h6M9 16h4"/></>,
+  schedule:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></>,
   history: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
   team:    <><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></>,
   profile: <><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></>,
@@ -1225,7 +1228,7 @@ function HolidayCalendar({ records, employees, gSch }) {
   );
 }
 
-function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRec,onReloadEmp,onLogout,showToast}){
+function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRec,onReloadEmp,onReloadShifts,onLogout,showToast}){
   const[tab,setTab]=useState("checkin");
   const[gps,setGps]=useState("idle"); // idle|checking|ok|err|far
   const[gpsAt,setGpsAt]=useState(null);  // timestamp ที่ตรวจสอบพิกัด
@@ -1675,7 +1678,7 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
       {/* Bottom navigation */}
       <nav aria-label="เมนูหลัก" style={{position:"fixed",left:0,right:0,bottom:0,zIndex:300,display:"flex",justifyContent:"center",pointerEvents:"none"}}>
         <div style={{width:"100%",maxWidth:500,display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",padding:"8px 8px 14px",background:"var(--card)",borderRadius:"24px 24px 0 0",boxShadow:"0 -6px 20px rgba(15,42,67,.10)",pointerEvents:"auto"}}>
-          {[["checkin","หน้าหลัก"],["leave","ลา"],["history","ประวัติ"],["team","ทีมงาน"],["profile","โปรไฟล์"]].map(([k,lb])=>{
+          {[["checkin","หน้าหลัก"],["leave","ลา"],["history","ประวัติ"],["schedule","ปฏิทิน"],["profile","โปรไฟล์"]].map(([k,lb])=>{
             const on = tab===k || (k==="leave"&&tab==="calendar");
             return(
               <button key={k} onClick={()=>setTab(k)} aria-current={on?"page":undefined} style={{background:"none",border:"none",display:"flex",flexDirection:"column",alignItems:"center",gap:4,padding:"6px 0",minHeight:48,color:on?"var(--acc)":"var(--tx2)",fontSize:12,fontWeight:on?600:500,borderRadius:12,transform:"none"}}>
@@ -1921,12 +1924,8 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
         </div>
       )}
 
-      {/* TEAM TAB */}
-      {tab==="team"&&(
-        <div className="fade">
-          <PublicBoard embedded employees={empList} records={records} gSch={gSch} clinic={clinic}/>
-        </div>
-      )}
+      {/* MY CALENDAR TAB — ปฏิทินกะงาน/การเข้างานของฉัน */}
+      {tab==="schedule"&&<MyCalendar me={me} records={records} gSch={gSch} onReloadShifts={onReloadShifts} showToast={showToast}/>}
 
       {/* PROFILE TAB */}
       {tab==="profile"&&(
@@ -1957,36 +1956,12 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
             <button onClick={saveProfile} disabled={busy} style={{marginTop:14,background:"linear-gradient(135deg,var(--acc),var(--acc2))",color:"#fff",padding:"10px 22px",fontWeight:700,borderRadius:10}}>{busy?"กำลังบันทึก...":"บันทึกโปรไฟล์"}</button>
           </div>
 
-          {/* Schedule display */}
-          <div className="card" style={{padding:20,marginBottom:12}}>
-            <div className="sec">ตารางงานของฉัน</div>
-            {me.weekSchedule&&typeof me.weekSchedule==="object"&&Object.keys(me.weekSchedule).length>0?(
-              <div style={{display:"grid",gap:6}}>
-                {DAYS_TH.map((d,i)=>{
-                  const dc=me.weekSchedule[String(i)];
-                  return(
-                    <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",background:dc?"var(--accBg)":"var(--card2)",borderRadius:9,border:`1px solid ${dc?"var(--acc)50":"var(--br)"}`}}>
-                      <span style={{width:28,height:28,borderRadius:8,background:dc?"var(--acc)":"rgba(128,128,128,.2)",color:dc?"#fff":"var(--tx3)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,flexShrink:0}}>{d}</span>
-                      {dc?<span className="mono" style={{fontSize:13,color:"var(--tx)"}}>{dc.s} — {dc.e} <span style={{color:"var(--tx2)",fontSize:11}}>({hm(timeToMins(dc.e)-timeToMins(dc.s))} ชม.)</span></span>:<span style={{fontSize:12,color:"var(--tx3)"}}>วันหยุด</span>}
-                    </div>
-                  );
-                })}
-                <div style={{fontSize:11,color:"var(--tx3)",marginTop:4}}>⏱ ผ่อนผัน {me.graceMins??gSch?.graceMins??15} น. · ลา {me.maxLeaveDays??gSch?.maxLeaveDays??10} วัน/ปี</div>
-              </div>
-            ):(
-              <div style={{fontSize:13,color:"var(--tx2)",lineHeight:2}}>
-                <div>🕐 {gSch?.startTime||"08:30"}–{gSch?.endTime||"17:30"}</div>
-                <div>⏱ ผ่อนผัน {gSch?.graceMins||15} น.</div>
-                <div>☕ พักได้ {gSch?.breakLimitMins||60} น./วัน</div>
-                <div>📋 วันลา {gSch?.maxLeaveDays||10} วัน/ปี</div>
-                <div style={{fontSize:11,color:"var(--tx3)",marginTop:4}}>* ใช้ตารางงาน Default (ติดต่อ Admin เพื่อตั้งค่าส่วนตัว)</div>
-              </div>
-            )}
-            {me.salary&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",paddingTop:12,borderTop:"1px solid var(--br)",marginTop:8}}>
+          {me.salary&&<div className="card" style={{padding:"16px 20px",marginBottom:12}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <span style={{color:"var(--tx2)",fontSize:13}}>💰 เงินเดือน</span>
               <span className="mono" style={{color:"var(--acc)",fontWeight:700,fontSize:15}}>{Number(me.salary).toLocaleString("th-TH")} ฿</span>
-            </div>}
-          </div>
+            </div>
+          </div>}
 
           {/* 🔔 Notifications */}
           <div className="card" style={{padding:20,marginBottom:12}}>
@@ -2834,6 +2809,232 @@ function TimesheetReport({ employees, records, gSch }){
   );
 }
 
+// ─── ปฏิทินของฉัน — กะงาน + การเข้างาน + วันลา รายเดือน ───────────────────────
+const CAL_KIND_LBL = { work:"มาทำงาน", late:"มาสาย", early:"ออกก่อน", working:"กำลังทำงาน", incomplete:"ลืมเช็คเอาท์",
+  holidayWork:"ทำงานวันหยุด", leave:"ลา", leavePending:"รออนุมัติ", absent:"ขาดงาน", off:"วันหยุด", notyet:"ยังไม่เข้า", future:"" };
+
+// ตั้งกะของวันที่เลือก (พนักงานตั้งเองได้ตั้งแต่พรุ่งนี้เป็นต้นไป)
+function ShiftPicker({ me, date, gSch, onReloadShifts, showToast, admin=false }){
+  const base = getScheduleForDate(date, {...me, id:undefined}, gSch);   // ตารางปกติ (ไม่รวมกะที่ตั้งเอง)
+  const ov   = getShiftOverride(date, me.id);
+  const cur  = getScheduleForDate(date, me, gSch);
+  const [busy,setBusy]     = useState(false);
+  const [custom,setCustom] = useState(false);
+  const [st,setSt] = useState(cur?.startTime || base?.startTime || gSch?.startTime || "08:00");
+  const [en,setEn] = useState(cur?.endTime   || base?.endTime   || gSch?.endTime   || "18:00");
+
+  // กะที่ใช้บ่อย = กะจากตารางประจำสัปดาห์ของตัวเอง + ตารางกลาง
+  const presets = [];
+  const addP = (a,b) => { if(a&&b&&!presets.some(p=>p[0]===a&&p[1]===b)) presets.push([a,b]); };
+  if (me.weekSchedule && typeof me.weekSchedule==="object") Object.values(me.weekSchedule).forEach(d=>d&&addP(d.s,d.e));
+  addP(gSch?.startTime, gSch?.endTime);
+  presets.sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
+
+  const save = async (kind, a="", b="") => {
+    if (busy) return;
+    if (kind==="work" && timeToMins(b) <= timeToMins(a)) return showToast(false,"เวลาเลิกงานต้องหลังเวลาเข้างาน");
+    // ถ้าเลือกตรงกับตารางปกติ → ลบกะที่ตั้งเองออก (กลับเป็นปกติ)
+    let type = kind;
+    if (kind==="off"  && !base) type = "default";
+    if (kind==="work" && base && base.startTime===a && base.endTime===b) type = "default";
+    if (type==="default" && !ov) { setCustom(false); return; }
+    setBusy(true);
+    const r = await call("saveShift",{empId:me.id,date,type,startTime:type==="work"?a:"",endTime:type==="work"?b:"",note:admin?"แอดมินตั้ง":"ตั้งเอง"});
+    if (r.success) { await onReloadShifts?.(); setCustom(false); showToast(true, type==="off"?"🗓 ตั้งเป็นวันหยุดแล้ว":type==="default"?"กลับเป็นตารางปกติแล้ว":`✅ ตั้งกะ ${a}–${b} แล้ว`); }
+    else showToast(false, r.message||"บันทึกไม่สำเร็จ");
+    setBusy(false);
+  };
+
+  const isCur = (a,b) => cur && cur.startTime===a && cur.endTime===b;
+  const chip = on => ({minHeight:40,padding:"0 12px",borderRadius:12,fontSize:13,fontWeight:600,fontFamily:"'JetBrains Mono',monospace",
+    background:on?"var(--acc)":"var(--card2)",color:on?"#fff":"var(--tx)",border:`1px solid ${on?"var(--acc)":"var(--br2)"}`});
+
+  return(
+    <div style={{marginTop:14,paddingTop:14,borderTop:"1px solid var(--br)"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:8}}>
+        <div style={{fontSize:13,fontWeight:700}}>{admin?"ตั้งกะวันนี้ (แอดมิน)":"ตั้งกะวันนี้"}</div>
+        <div style={{fontSize:11,color:"var(--tx3)"}}>{ov?"ตั้งเองแล้ว":"ตามตารางปกติ"}{base?` · ปกติ ${base.startTime}–${base.endTime}`:" · ปกติเป็นวันหยุด"}</div>
+      </div>
+      <div style={{display:"flex",flexWrap:"wrap",gap:6,opacity:busy?.6:1}}>
+        {presets.map(([a,b])=><button key={a+b} disabled={busy} onClick={()=>save("work",a,b)} style={chip(isCur(a,b))}>{a}–{b}</button>)}
+        <button disabled={busy} onClick={()=>save("off")} style={{...chip(!cur),fontFamily:"inherit"}}>🌴 วันหยุด</button>
+        <button disabled={busy} onClick={()=>setCustom(v=>!v)} style={{...chip(custom),fontFamily:"inherit",background:custom?"var(--accBg)":"var(--card2)",color:"var(--acc)",borderColor:"var(--acc)"}}>✎ กำหนดเวลาเอง</button>
+      </div>
+      {custom && (
+        <div className="fade" style={{display:"flex",gap:6,alignItems:"center",marginTop:8}}>
+          <input type="time" value={st} onChange={e=>setSt(e.target.value)} style={{padding:"9px 10px"}} aria-label="เวลาเข้างาน"/>
+          <span style={{color:"var(--tx3)"}}>–</span>
+          <input type="time" value={en} onChange={e=>setEn(e.target.value)} style={{padding:"9px 10px"}} aria-label="เวลาเลิกงาน"/>
+          <button disabled={busy||!st||!en} onClick={()=>save("work",st,en)} style={{flexShrink:0,minHeight:44,padding:"0 16px",background:"var(--acc)",color:"#fff",fontWeight:700,borderRadius:12}}>บันทึก</button>
+        </div>
+      )}
+      {ov && <button disabled={busy} onClick={()=>save("default")} style={{marginTop:8,background:"none",color:"var(--tx2)",fontSize:12,padding:"4px 0",textDecoration:"underline"}}>↺ กลับเป็นตารางปกติ</button>}
+    </div>
+  );
+}
+
+function MyCalendar({ me, records, gSch, onReloadShifts, showToast, admin=false }){
+  const [month,setMonth] = useState(today().slice(0,7));
+  const [sel,setSel]     = useState(today());
+  const moveMonth = n => { const [y,m]=month.split("-").map(Number); const d=new Date(y,m-1+n,1); const ym=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; setMonth(ym); setSel(ym===today().slice(0,7)?today():`${ym}-01`); };
+  const goToday = () => { setMonth(today().slice(0,7)); setSel(today()); };
+
+  const dates = monthDates(month);
+  const days  = dates.map(d=>attDay(d,me,records[d]?.[me.id],gSch));
+  const byDate = Object.fromEntries(days.map(d=>[d.date,d]));
+  const s = attSum(days);
+  const lead = new Date(dates[0]+"T12:00:00").getDay();       // ช่องว่างก่อนวันที่ 1
+  const cells = [...Array(lead).fill(null), ...days];
+  while (cells.length % 7) cells.push(null);
+  const t = today();
+  const selDay = byDate[sel];
+  const shiftOv = d => getShiftOverride(d, me.id);
+  const ws = me.weekSchedule && typeof me.weekSchedule==="object" && Object.keys(me.weekSchedule).length>0 ? me.weekSchedule : null;
+
+  const navBtn = {width:40,height:40,borderRadius:12,background:"var(--card2)",border:"1px solid var(--br)",color:"var(--tx)",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",padding:0};
+  const legend = [["work","มาทำงาน"],["late","สาย"],["early","ออกก่อน"],["leave","ลา"],["absent","ขาด"],["off","หยุด"]];
+
+  return(
+    <div className="fade">
+      {/* Month header + grid */}
+      <div className="card" style={{padding:"16px 14px 14px",marginBottom:12}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:14}}>
+          <button onClick={()=>moveMonth(-1)} style={navBtn} aria-label="เดือนก่อนหน้า">‹</button>
+          <div style={{textAlign:"center"}}>
+            <div style={{fontSize:18,fontWeight:700,lineHeight:1.2}}>{fmtMonthTH(month)}</div>
+            {month!==t.slice(0,7)
+              ? <button onClick={goToday} style={{background:"none",color:"var(--acc)",fontSize:12,fontWeight:600,padding:"2px 6px",marginTop:2}}>กลับไปวันนี้</button>
+              : <div style={{fontSize:12,color:"var(--tx3)",marginTop:2}}>{admin?"กดวันที่เพื่อตั้งกะ":`ปฏิทินของ ${me.name}`}</div>}
+          </div>
+          <button onClick={()=>moveMonth(1)} style={navBtn} aria-label="เดือนถัดไป">›</button>
+        </div>
+
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:4,marginBottom:4}}>
+          {DAYS_TH.map((d,i)=><div key={d} style={{textAlign:"center",fontSize:11,fontWeight:700,color:i===0||i===6?"var(--red)":"var(--tx3)",padding:"2px 0"}}>{d}</div>)}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:4}}>
+          {cells.map((d,i)=>{
+            if(!d) return <div key={"e"+i}/>;
+            const k = ATT_KIND[d.kind] || ATT_KIND.future;
+            const isT = d.date===t, isSel = d.date===sel;
+            const past = d.kind!=="future" && d.kind!=="notyet";
+            const ov = shiftOv(d.date);
+            const colored = past && d.kind!=="off";
+            return(
+              <button key={d.date} onClick={()=>setSel(d.date)} aria-label={`${d.date} ${d.label||""}`} aria-pressed={isSel}
+                style={{position:"relative",aspectRatio:"1 / 1.15",minHeight:52,padding:"5px 2px 4px",borderRadius:12,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"space-between",
+                  background:isSel?"var(--hdrBg)":colored?k.bg:d.s?"var(--card2)":"transparent",
+                  color:isSel?"#fff":d.s?"var(--tx)":"var(--tx3)",
+                  border:isT&&!isSel?"2px solid var(--acc)":"1px solid "+(d.s||isSel?"transparent":"var(--br)"),
+                  boxShadow:isSel?"0 6px 14px rgba(0,0,0,.18)":"none",transform:"none"}}>
+                <span style={{fontSize:15,fontWeight:isT||isSel?800:600,lineHeight:1}}>{+d.date.slice(8)}</span>
+                <span className="mono" style={{fontSize:9,lineHeight:1.1,opacity:isSel?.9:.75,whiteSpace:"nowrap"}}>
+                  {d.s ? `${d.s.startTime.slice(0,2)}–${d.s.endTime.slice(0,2)}` : "หยุด"}
+                </span>
+                <span style={{height:6,display:"flex",gap:3,alignItems:"center"}}>
+                  {colored && <span style={{width:6,height:6,borderRadius:"50%",background:isSel?"#fff":k.c}}/>}
+                  {ov && <span style={{width:6,height:6,borderRadius:2,background:isSel?"#fff":"var(--purple)",transform:"rotate(45deg)"}}/>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{display:"flex",flexWrap:"wrap",gap:"6px 12px",marginTop:12,fontSize:11,color:"var(--tx2)"}}>
+          {legend.map(([kk,l])=><span key={kk} style={{display:"inline-flex",alignItems:"center",gap:5}}><span style={{width:8,height:8,borderRadius:"50%",background:kk==="off"?"var(--br2)":ATT_KIND[kk].c}}/>{l}</span>)}
+          <span style={{display:"inline-flex",alignItems:"center",gap:5}}><span style={{width:7,height:7,borderRadius:2,background:"var(--purple)",transform:"rotate(45deg)"}}/>สลับกะ</span>
+        </div>
+      </div>
+
+      {/* Selected day detail */}
+      {selDay && (()=>{
+        const d = selDay, k = ATT_KIND[d.kind] || ATT_KIND.future;
+        const ov = shiftOv(d.date);
+        const rec = records[d.date]?.[me.id];
+        const cell = (lb,v,c) => (
+          <div style={{background:"var(--card2)",borderRadius:12,padding:"10px 8px",textAlign:"center"}}>
+            <div style={{fontSize:11,color:"var(--tx2)"}}>{lb}</div>
+            <div className="mono" style={{fontSize:16,fontWeight:700,color:c||"var(--tx)",marginTop:2}}>{v}</div>
+          </div>
+        );
+        return(
+          <div className="card fade" key={d.date} style={{padding:16,marginBottom:12}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,marginBottom:12}}>
+              <div>
+                <div style={{fontSize:16,fontWeight:700}}>{new Date(d.date+"T12:00:00").toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long"})}</div>
+                <div style={{fontSize:13,color:"var(--tx2)",marginTop:2}}>
+                  {d.s ? <>กะ <span className="mono">{d.s.startTime}–{d.s.endTime}</span></> : "วันหยุด"}
+                  {ov && <span style={{color:"var(--purple)",fontWeight:600}}> · {ov.type==="off"?"สลับเป็นวันหยุด":"สลับมาทำงาน"}{ov.note?` (${ov.note})`:""}</span>}
+                </div>
+              </div>
+              {d.label && <span className="pill" style={{color:k.c,background:k.bg,flexShrink:0}}>{d.label}</span>}
+            </div>
+            {(d.in || d.kind==="working") ? (
+              <>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6}}>
+                  {cell("เข้างาน", d.in?ft(d.in):"—", d.lateMins?"var(--yellow)":null)}
+                  {cell("เริ่มพัก", d.bStart?ft(d.bStart):"—")}
+                  {cell("เลิกพัก", d.bEnd?ft(d.bEnd):"—")}
+                  {cell("ออกงาน", d.out?ft(d.out):"—", d.earlyMins?"var(--orange)":null)}
+                </div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:10}}>
+                  {d.workMins>0 && <span className="pill" style={{background:"var(--accBg)",color:"var(--acc)"}}>⏱ ทำงาน {hm(d.workMins)} ชม.</span>}
+                  {d.breakMins!=null && <span className="pill" style={{background:d.overBreak?"var(--redBg)":"var(--card2)",color:d.overBreak?"var(--red)":"var(--tx2)"}}>☕ พัก {d.breakMins} น.</span>}
+                  {d.lateMins>0 && <span className="pill" style={{background:"var(--yellowBg)",color:"var(--yellow)"}}>สาย {d.lateMins} น.</span>}
+                  {d.earlyMins>0 && <span className="pill" style={{background:"var(--orangeBg)",color:"var(--orange)"}}>ออกก่อน {d.earlyMins} น.</span>}
+                  {d.otMins>0 && <span className="pill" style={{background:"var(--orangeBg)",color:"var(--orange)"}}>🔥 OT {hm(d.otMins)}</span>}
+                </div>
+              </>
+            ) : (
+              <div style={{fontSize:13,color:"var(--tx2)",background:"var(--card2)",borderRadius:12,padding:"12px 14px"}}>
+                {d.kind==="leave"||d.kind==="leavePending" ? <>📋 {d.label}{rec?.leaveReason?<div style={{marginTop:4,color:"var(--tx3)"}}>เหตุผล: {rec.leaveReason}</div>:null}</>
+                 : d.kind==="off" ? "🌴 วันหยุด พักผ่อนให้เต็มที่"
+                 : d.kind==="absent" ? "ไม่มีบันทึกเข้างานวันนี้"
+                 : d.kind==="notyet" ? "ยังไม่ได้เช็คอินวันนี้"
+                 : "ยังไม่ถึงวัน"}
+              </div>
+            )}
+            {(admin || d.date > t) && <ShiftPicker key={d.date} me={me} date={d.date} gSch={gSch} onReloadShifts={onReloadShifts} showToast={showToast} admin={admin}/>}
+            {!admin && d.date <= t && <div style={{fontSize:11,color:"var(--tx3)",marginTop:10}}>ตั้งกะเองได้ตั้งแต่วันพรุ่งนี้เป็นต้นไป · วันที่ผ่านมาแล้วติดต่อแอดมิน</div>}
+          </div>
+        );
+      })()}
+
+      {/* Month summary */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,marginBottom:12}}>
+        {[["มาทำงาน",`${s.present}`,"วัน","var(--acc)"],["ชม.ทำงาน",hm(s.work),"ชม.","var(--tx)"],["มาสาย",`${s.lateN}`,"ครั้ง",s.lateN?"var(--yellow)":"var(--tx3)"],["ลา",`${s.leave}`,"วัน",s.leave?"var(--purple)":"var(--tx3)"]].map(([l,v,u,c])=>(
+          <div key={l} className="card" style={{padding:"10px 6px",textAlign:"center"}}>
+            <div style={{fontSize:11,color:"var(--tx2)"}}>{l}</div>
+            <div className="mono" style={{fontSize:17,fontWeight:700,color:c,lineHeight:1.3}}>{v}</div>
+            <div style={{fontSize:10,color:"var(--tx3)"}}>{u}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Weekly pattern */}
+      {!admin && <div className="card" style={{padding:16,marginBottom:12}}>
+        <div className="sec" style={{marginBottom:10}}>ตารางงานประจำสัปดาห์</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:4}}>
+          {DAYS_TH.map((dn,i)=>{
+            let st=null,en=null;
+            if (ws) { const dc=ws[String(i)]; if(dc){st=dc.s;en=dc.e;} }
+            else { const wd=(me.workDays||gSch?.workDays||"1,2,3,4,5").split(",").map(Number); if(wd.includes(i)){st=me.workStart||gSch?.startTime||"08:30";en=me.workEnd||gSch?.endTime||"17:30";} }
+            const todayDow = new Date(t+"T12:00:00").getDay();
+            return(
+              <div key={i} style={{textAlign:"center",padding:"8px 2px",borderRadius:12,background:st?"var(--accBg)":"var(--card2)",border:i===todayDow?"1.5px solid var(--acc)":"1px solid transparent"}}>
+                <div style={{fontSize:11,fontWeight:700,color:st?"var(--acc)":"var(--tx3)"}}>{dn}</div>
+                {st ? <div className="mono" style={{fontSize:10,lineHeight:1.35,marginTop:3,color:"var(--tx)"}}>{st}<br/>{en}</div>
+                    : <div style={{fontSize:10,marginTop:3,color:"var(--tx3)"}}>หยุด</div>}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{fontSize:11,color:"var(--tx3)",marginTop:10}}>⏱ ผ่อนผันสาย {me.graceMins??gSch?.graceMins??15} น. · ☕ พักได้ {gSch?.breakLimitMins??60} น./วัน · 📋 ลาได้ {me.maxLeaveDays??gSch?.maxLeaveDays??10} วัน/ปี</div>
+      </div>}
+    </div>
+  );
+}
+
 function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReloadAll,onReloadRec,onLogout,showToast}){
   const[tab,setTab]=useState("overview");
   const[date,setDate]=useState(today());
@@ -3243,14 +3444,15 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
         </div>
       )}
 
-      {selEmp&&<EmpModal emp={selEmp} gSch={gSch} records={records} busy={busy} onSave={updateEmp} onClose={()=>setSelEmp(null)} showToast={showToast}/>}
+      {selEmp&&<EmpModal emp={selEmp} gSch={gSch} records={records} busy={busy} onSave={updateEmp} onClose={()=>setSelEmp(null)} showToast={showToast} onReloadShifts={onReloadAll}/>}
     </div>
   );
 }
 
 // ─── Employee Modal ───────────────────────────────────────────────────────────
-function EmpModal({emp,gSch,records,busy,onSave,onClose,showToast}){
+function EmpModal({emp,gSch,records,busy,onSave,onClose,showToast,onReloadShifts}){
   const[tab,setTab]=useState("info");
+  const[schView,setSchView]=useState("cal"); // cal | week
   const[f,setF]=useState({
     name:emp.name||"",email:emp.email||"",phone:emp.phone||"",
     position:emp.position||"",department:emp.department||"",
@@ -3338,6 +3540,16 @@ function EmpModal({emp,gSch,records,busy,onSave,onClose,showToast}){
             </div>
           )}
           {tab==="work"&&(
+            <div style={{display:"flex",gap:4,padding:4,background:"var(--card2)",border:"1px solid var(--br)",borderRadius:12,marginBottom:12}}>
+              {[["cal","📅 ปฏิทินกะ"],["week","⚙ ตารางประจำสัปดาห์"]].map(([k,l])=>(
+                <button key={k} onClick={()=>setSchView(k)} style={{flex:1,minHeight:38,fontSize:13,fontWeight:700,background:schView===k?"var(--card)":"transparent",color:schView===k?"var(--acc)":"var(--tx2)",boxShadow:schView===k?"var(--shadow)":"none"}}>{l}</button>
+              ))}
+            </div>
+          )}
+          {tab==="work"&&schView==="cal"&&(
+            <MyCalendar admin me={{...emp,weekSchedule:f.weekSchedule}} records={records} gSch={gSch} onReloadShifts={onReloadShifts} showToast={showToast}/>
+          )}
+          {tab==="work"&&schView==="week"&&(
             <div style={{display:"grid",gap:14}}>
               {/* Per-day schedule editor */}
               <WeekScheduleEditor
