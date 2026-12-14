@@ -444,6 +444,7 @@ const BrandLogo = ({size=72,xmas=false}) => (
   </svg>
 );
 // ─── Splash screen (หน้าเปิดแอป) ───
+const GPS_TOLERANCE_M = 0; // ผ่อนผันความคลาดเคลื่อน GPS สูงสุดกี่เมตร (0 = เข้มตามรัศมีเป๊ะ)
 const SPLASH_MS = 1800; // เวลาโชว์ขั้นต่ำ (มิลลิวินาที) แก้ตรงนี้ได้
 const Splash = ({fade=false,intro=true,onSkip}) => {
   const xm = xmasInfo();
@@ -1428,20 +1429,37 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
   const todayOT   = todayOTres?.isOT ? todayOTres.ot : 0;
 
   // ── GPS check ──────────────────────────────────────────────────────────────
+  const gpsWatchRef = useRef(null);
   const checkGPS = () => {
     setGps("checking"); setGMsg("");
     if(!navigator.geolocation){ setGps("err"); setGMsg("เบราว์เซอร์ไม่รองรับ GPS"); return; }
-    navigator.geolocation.getCurrentPosition(
-      pos=>{
-        const{latitude:lat,longitude:lng,accuracy:acc}=pos.coords;
-        if(!location?.lat||!location?.lng){ setGps("ok"); setGpsAt(Date.now()); setGd({lat,lng,acc,dist:0}); setGMsg("✓ รับพิกัดสำเร็จ"); return; }
-        const dist=haversine(lat,lng,+location.lat,+location.lng);
-        setGd({lat,lng,acc,dist});
-        dist<=(+location.radius||200)?(setGps("ok"),setGpsAt(Date.now()),setGMsg(`✓ อยู่ในพื้นที่ — ห่าง ${Math.round(dist)} ม.`)):(setGps("far"),setGMsg(`✗ นอกพื้นที่ — ห่าง ${Math.round(dist)} ม.`));
+    if(gpsWatchRef.current){ navigator.geolocation.clearWatch(gpsWatchRef.current.id); clearTimeout(gpsWatchRef.current.timer); gpsWatchRef.current=null; }
+    let best = null, finished = false;
+    const finish = () => {
+      if(finished) return; finished = true;
+      if(gpsWatchRef.current){ navigator.geolocation.clearWatch(gpsWatchRef.current.id); clearTimeout(gpsWatchRef.current.timer); gpsWatchRef.current=null; }
+      if(!best){ setGps("err"); setGMsg("ไม่ได้รับสัญญาณ — กรุณาอนุญาต Location"); return; }
+      const {latitude:lat,longitude:lng,accuracy:acc} = best;
+      if(!location?.lat||!location?.lng){ setGps("ok"); setGpsAt(Date.now()); setGd({lat,lng,acc,dist:0}); setGMsg("✓ รับพิกัดสำเร็จ"); return; }
+      const dist = haversine(lat,lng,+location.lat,+location.lng);
+      setGd({lat,lng,acc,dist});
+      // เข้มตามรัศมีที่ตั้งไว้เป๊ะ ไม่ผ่อนผัน (ตั้งค่า GPS_TOLERANCE_M ได้ถ้าต้องการผ่อน เช่น 10)
+      const radius = +location.radius || 200;
+      const tol = GPS_TOLERANCE_M > 0 ? Math.min(Math.max(acc||0,0), GPS_TOLERANCE_M) : 0;
+      const accTxt = acc ? ` (แม่นยำ ±${Math.round(acc)} ม.)` : "";
+      if(dist <= radius + tol){ setGps("ok"); setGpsAt(Date.now()); setGMsg(`✓ อยู่ในพื้นที่ — ห่าง ${Math.round(dist)} ม.${accTxt}`); }
+      else { setGps("far"); setGMsg(`✗ นอกพื้นที่ — ห่าง ${Math.round(dist)} ม.${accTxt}`); }
+    };
+    // เก็บพิกัดต่อเนื่องสูงสุด ~8 วินาที แล้วใช้ค่าที่แม่นที่สุด (ไม่ใช้ค่าเก่าที่ค้างในเครื่อง)
+    const id = navigator.geolocation.watchPosition(
+      pos => {
+        if(!best || pos.coords.accuracy < best.accuracy) best = pos.coords;
+        if(best.accuracy <= 12) finish();
       },
-      ()=>{ setGps("err"); setGMsg("ไม่ได้รับสัญญาณ — กรุณาอนุญาต Location"); },
-      { enableHighAccuracy:true, timeout:14000 }
+      () => { if(best) finish(); else { finished=true; if(gpsWatchRef.current){ navigator.geolocation.clearWatch(gpsWatchRef.current.id); clearTimeout(gpsWatchRef.current.timer); gpsWatchRef.current=null; } setGps("err"); setGMsg("ไม่ได้รับสัญญาณ — กรุณาอนุญาต Location"); } },
+      { enableHighAccuracy:true, timeout:14000, maximumAge:0 }
     );
+    gpsWatchRef.current = { id, timer: setTimeout(finish, 8000) };
   };
 
   // ✅ Optimistic update + NO immediate reload (prevents state loss)
@@ -1987,7 +2005,7 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
                   <div>✅ เปิดแจ้งเตือนแล้ว จะเตือนอัตโนมัติ:</div>
                   <div style={{paddingLeft:14,marginTop:4}}>
                     <div>⏰ ถึงเวลาเข้างาน (ตามกะของคุณ)</div>
-                    <div>🍽 พักเที่ยง 12:00 · ☕ พักบ่าย 13:00</div>
+                    <div>🍽 ถึงเวลาพัก (หลังเข้างาน 4 ชั่วโมง ตามกะของคุณ)</div>
                     <div>⚠️ พักเกินเวลา — เตือนกลับเข้างาน</div>
                     <div>🔔 ใกล้เวลาเลิกงาน (ตามกะของคุณ)</div>
                   </div>
