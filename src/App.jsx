@@ -463,8 +463,29 @@ const Splash = ({fade=false,intro=true,onSkip}) => {
     </div>
   );
 };
+// avatar อาจเป็น emoji, URL (DiceBear) หรือรูปที่อัปโหลด (data:image/jpeg;base64)
+const isImgAv = v => !!v && /^(https?:|data:image\/)/.test(v);
+const AvT = ({v}) => isImgAv(v)
+  ? <img src={v} alt="" style={{width:"1.25em",height:"1.25em",borderRadius:"30%",objectFit:"cover",verticalAlign:"middle",display:"inline-block"}}/>
+  : <>{v||"🐾"}</>;
+// ย่อรูปเป็นสี่เหลี่ยมจัตุรัส (crop ตรงกลาง) → JPEG data URL เล็กๆ เก็บในคอลัมน์ avatar ได้เลย
+const imageFileToAvatar = (file, px=160) => new Promise((resolve,reject)=>{
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement("canvas"); c.width = c.height = px;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0,0,px,px);
+    ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,px,px);
+    URL.revokeObjectURL(url);
+    resolve(c.toDataURL("image/jpeg",0.8));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("อ่านไฟล์รูปไม่ได้")); };
+  img.src = url;
+});
 const AvatarImg = ({src, size=40, style={}}) => {
-  const isImg = src && src.startsWith("http");
+  const isImg = isImgAv(src);
   return isImg
     ? <img src={src} alt="avatar" style={{width:size,height:size,borderRadius:"50%",objectFit:"cover",...style}} loading="lazy"/>
     : <span style={{fontSize:size*0.55,lineHeight:1,...style}}>{src||"🐾"}</span>;
@@ -535,6 +556,17 @@ const AVATAR_SEEDS = ["Felix","Lily","Max","Luna","Charlie","Mia","Oliver","Zoe"
 const getAvatar = (style, seed) => `https://api.dicebear.com/9.x/${style}/svg?seed=${seed}&size=64&backgroundColor=transparent`;
 function EmojiPicker({value,onChange,onClose}){
   const[cat,setCat]=useState("a");
+  const[upErr,setUpErr]=useState("");
+  const[upBusy,setUpBusy]=useState(false);
+  const onFile=async ev=>{
+    const file=ev.target.files?.[0]; ev.target.value="";
+    if(!file)return;
+    if(!file.type.startsWith("image/")){setUpErr("กรุณาเลือกไฟล์รูปภาพ");return;}
+    setUpBusy(true);setUpErr("");
+    try{ onChange(await imageFileToAvatar(file)); onClose(); }
+    catch(e){ setUpErr(e.message||"อัปโหลดไม่สำเร็จ"); }
+    setUpBusy(false);
+  };
   const[avatarStyle,setAvatarStyle]=useState("adventurer");
   const list=cat==="a"?EA:EM;
   const isImgAvatar = value && value.startsWith("http");
@@ -545,6 +577,13 @@ function EmojiPicker({value,onChange,onClose}){
           <span style={{fontSize:14,fontWeight:700,color:"var(--tx)"}}>เลือก Avatar</span>
           <button onClick={onClose} style={{background:"var(--card2)",color:"var(--tx2)",border:"1px solid var(--br)",padding:"3px 10px",fontSize:12,borderRadius:8}}>✕</button>
         </div>
+
+        {/* Upload own photo */}
+        <label style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:12,padding:"11px 14px",background:"linear-gradient(135deg,var(--acc),var(--acc2))",color:"#fff",borderRadius:12,fontSize:13,fontWeight:700,cursor:"pointer",opacity:upBusy?.6:1}}>
+          <input type="file" accept="image/*" onChange={onFile} disabled={upBusy} style={{display:"none"}}/>
+          {upBusy?"กำลังย่อรูป...":"📷 อัปโหลดรูปของฉัน"}
+        </label>
+        {upErr&&<div style={{fontSize:11,color:"var(--red)",marginTop:-6,marginBottom:10,textAlign:"center"}}>{upErr}</div>}
 
         {/* Category tabs */}
         <div style={{display:"flex",gap:5,marginBottom:12,overflowX:"auto",paddingBottom:2}}>
@@ -886,7 +925,7 @@ function BirthdayPopup({ name, avatar, age, onClose }) {
             animation:`fd ${0.3+i*0.15}s ease`,opacity:0.8}}>{em}</span>
         ))}
         {/* Avatar */}
-        <div style={{fontSize:64,marginBottom:8,animation:"pop .5s ease"}}>{avatar||"🐾"}</div>
+        <div style={{fontSize:64,marginBottom:8,animation:"pop .5s ease"}}><AvT v={avatar}/></div>
         {/* Title */}
         <div style={{fontSize:28,marginBottom:4}}>🎂</div>
         <div style={{fontSize:22,fontWeight:800,color:"var(--tx)",marginBottom:6}}>สุขสันต์วันเกิด!</div>
@@ -1016,7 +1055,7 @@ function Login({employees,err,clinic,onLogin,onRetry,onBoard}){
             const found = employees.find(e=>e.id===id.trim().toUpperCase());
             return found ? (
               <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--accBg)",border:"1px solid var(--acc)50",borderRadius:10,marginBottom:12}}>
-                <span style={{fontSize:24}}>{found.avatar||"🐾"}</span>
+                <span style={{fontSize:24}}><AvT v={found.avatar}/></span>
                 <div style={{flex:1}}>
                   <div style={{fontWeight:700,fontSize:14,color:"var(--tx)"}}>{found.name}</div>
                   <div style={{fontSize:11,color:"var(--tx2)"}}>{found.position||found.id}{found.department?` · ${found.department}`:""}</div>
@@ -1156,7 +1195,7 @@ function HolidayCalendar({ records, employees, gSch }) {
             const pct  = Math.min(100, (used/13)*100);
             return(
               <div key={emp.id} style={{display:"flex",alignItems:"center",gap:10}}>
-                <span style={{fontSize:18,flexShrink:0}}>{emp.avatar||"🐾"}</span>
+                <span style={{fontSize:18,flexShrink:0}}><AvT v={emp.avatar}/></span>
                 <div style={{width:80,fontSize:12,color:"var(--tx)",flexShrink:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{emp.name}</div>
                 <div style={{flex:1,height:14,background:"var(--card2)",borderRadius:7,overflow:"hidden"}}>
                   <div style={{height:"100%",width:`${pct}%`,background:pct>=100?"var(--red)":"var(--orange)",borderRadius:7,transition:"width .4s ease"}}/>
@@ -1208,7 +1247,7 @@ function HolidayCalendar({ records, employees, gSch }) {
                     const sl  = STATUS_STYLE[r.leaveStatus||"pending"];
                     return(
                       <div key={i} style={{padding:"10px 16px",borderBottom:"1px solid var(--br)",display:"flex",alignItems:"center",gap:12}}>
-                        <span style={{fontSize:20,flexShrink:0}}>{emp?.avatar||"🐾"}</span>
+                        <span style={{fontSize:20,flexShrink:0}}><AvT v={emp?.avatar}/></span>
                         <div style={{flex:1}}>
                           <div style={{fontWeight:600,fontSize:13,color:"var(--tx)"}}>{emp?.name||r.empId}</div>
                           {r.leaveReason&&<div style={{fontSize:11,color:"var(--tx2)",marginTop:2}}>เหตุผล: {r.leaveReason}</div>}
@@ -1795,7 +1834,7 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
                     const over=mins!=null&&mins>limit;
                     return(
                       <div key={e.id} className="card" style={{padding:"7px 12px",display:"flex",alignItems:"center",gap:8,borderColor:over?"var(--red)40":"var(--yellow)40"}}>
-                        <span style={{fontSize:20}}>{e.avatar||"🐾"}</span>
+                        <span style={{fontSize:20}}><AvT v={e.avatar}/></span>
                         <div>
                           <div style={{fontSize:12,fontWeight:600,color:over?"var(--red)":"var(--tx)"}}>{e.name}</div>
                           <div className="mono" style={{fontSize:11,color:over?"var(--red)":"var(--yellow)"}}>
@@ -1934,8 +1973,8 @@ function Dash({solid,user,empList,records,location,gSch,clinic,setRec,onReloadRe
           <div className="card" style={{padding:20,marginBottom:12}}>
             <div className="sec">ข้อมูลส่วนตัว</div>
             <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:18,paddingBottom:18,borderBottom:"1px solid var(--br)"}}>
-              <button onClick={()=>setShowEmoji(true)} style={{width:68,height:68,background:"var(--accBg)",border:"2px dashed var(--acc)",borderRadius:18,fontSize:36,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,position:"relative"}}>
-                {pf.avatar||"🐾"}
+              <button onClick={()=>setShowEmoji(true)} style={{width:68,height:68,background:"var(--accBg)",border:"2px dashed var(--acc)",borderRadius:18,fontSize:36,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,position:"relative",padding:0}}>
+                {isImgAv(pf.avatar)?<img src={pf.avatar} alt="" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:16}}/>:(pf.avatar||"🐾")}
                 <span style={{position:"absolute",bottom:-5,right:-5,background:"var(--acc)",borderRadius:"50%",width:18,height:18,fontSize:9,display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",border:"2px solid var(--bg)"}}>✏</span>
               </button>
               <div style={{flex:1}}>
@@ -2169,7 +2208,7 @@ function ShiftManager({ employees, gSch, shifts, onReload, showToast }) {
               <tr key={emp.id}>
                 <td style={{padding:"8px 12px"}}>
                   <div style={{display:"flex",alignItems:"center",gap:8}}>
-                    <span style={{fontSize:16}}>{emp.avatar||"🐾"}</span>
+                    <span style={{fontSize:16}}><AvT v={emp.avatar}/></span>
                     <div>
                       <div style={{fontWeight:600,fontSize:12,color:"var(--tx)",lineHeight:1.3}}>{emp.name}</div>
                       <div style={{fontSize:9,color:"var(--tx3)"}}>{emp.id}</div>
@@ -2298,7 +2337,7 @@ function Dashboard({ employees, records, gSch }) {
           const pct = maxVal > 0 ? (val/maxVal)*100 : 0;
           return (
             <div key={emp.id} style={{display:"flex",alignItems:"center",gap:10}}>
-              <span style={{fontSize:16,flexShrink:0}}>{emp.avatar||"🐾"}</span>
+              <span style={{fontSize:16,flexShrink:0}}><AvT v={emp.avatar}/></span>
               <div style={{fontSize:11,color:"var(--tx2)",width:70,flexShrink:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{emp.name}</div>
               <div style={{flex:1,height:20,background:"var(--card2)",borderRadius:10,overflow:"hidden",position:"relative"}}>
                 <div style={{height:"100%",width:`${pct}%`,background:color,borderRadius:10,
@@ -2390,7 +2429,7 @@ function Dashboard({ employees, records, gSch }) {
                   <div key={e.id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",
                     background:e.diff===0?"var(--accBg)":"var(--card2)",borderRadius:10,
                     border:e.diff===0?"1.5px solid var(--acc)":"1px solid var(--br)"}}>
-                    <span style={{fontSize:22}}>{e.avatar||"🐾"}</span>
+                    <span style={{fontSize:22}}><AvT v={e.avatar}/></span>
                     <div style={{flex:1}}>
                       <div style={{fontSize:13,fontWeight:600,color:"var(--tx)"}}>{e.name}</div>
                       <div style={{fontSize:10,color:"var(--tx2)"}}>
@@ -2447,7 +2486,7 @@ function Dashboard({ employees, records, gSch }) {
             {stats.map(({emp,worked,late,leaveUsed,totalMins,ot})=>(
               <tr key={emp.id}>
                 <td><div style={{display:"flex",alignItems:"center",gap:8}}>
-                  <span style={{fontSize:18}}>{emp.avatar||"🐾"}</span>
+                  <span style={{fontSize:18}}><AvT v={emp.avatar}/></span>
                   <div>
                     <div style={{fontWeight:600,fontSize:13}}>{emp.name}</div>
                     <div style={{fontSize:10,color:"var(--tx3)"}}>{emp.id}</div>
@@ -3198,7 +3237,7 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
                       const over=liveMins!=null&&liveMins>limit;
                       return(
                         <span key={e.id} className="pill" style={{background:over?"var(--redBg)":"rgba(255,255,255,.15)",color:over?"var(--red)":"var(--yellow)",border:`1px solid ${over?"var(--red)":"var(--yellow)"}40`,fontSize:11}}>
-                          {e.avatar||"🐾"} {e.name} {liveMins!=null?hm(liveMins):"..."}{over?" ⚠":""}
+                          <AvT v={e.avatar}/> {e.name} {liveMins!=null?hm(liveMins):"..."}{over?" ⚠":""}
                         </span>
                       );
                     })}
@@ -3227,7 +3266,7 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
                 <tr key={e.id} onClick={()=>setSelEmp(e)} style={{cursor:"pointer",background:isOnBreak?"var(--yellowBg)":"transparent"}}>
                   <td>
                     <div style={{display:"flex",alignItems:"center",gap:8}}>
-                      <span style={{fontSize:18}}>{e.avatar||"🐾"}</span>
+                      <span style={{fontSize:18}}><AvT v={e.avatar}/></span>
                       <div>
                         <div style={{display:"flex",alignItems:"center",gap:6}}>
                           <div style={{fontWeight:600,fontSize:13,color:"var(--tx)"}}>{e.name}</div>
@@ -3269,7 +3308,7 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
                   <div key={i} style={{background:"var(--card)",border:"1px solid var(--br)",borderRadius:10,padding:"12px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:8}}>
                     <div>
                       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
-                        <span style={{fontSize:20}}>{lv.emp?.avatar||"🐾"}</span>
+                        <span style={{fontSize:20}}><AvT v={lv.emp?.avatar}/></span>
                         <div><div style={{fontSize:13,fontWeight:700,color:"var(--tx)"}}>{lv.emp?.name||lv.empId}</div><div style={{fontSize:11,color:"var(--tx2)"}}>{lv.emp?.position||""}</div></div>
                       </div>
                       <div style={{fontSize:12,color:"var(--tx2)"}}>
@@ -3330,7 +3369,7 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
               <tbody>{filtered.map(e=>{ const used=Object.values(records).flatMap(d=>Object.entries(d)).filter(([eid,r])=>eid===e.id&&r.leaveType&&r.date?.startsWith(today().slice(0,4))).length;const maxL=e.maxLeaveDays??gSch?.maxLeaveDays??10;const left=Math.max(0,maxL-used);const hasWS=e.weekSchedule&&Object.keys(e.weekSchedule).length>0; return(
                 <tr key={e.id} onClick={()=>setSelEmp(e)} style={{cursor:"pointer"}}>
                   <td className="mono" style={{color:"var(--acc)",fontWeight:600,fontSize:12}}>{e.id}</td>
-                  <td><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:18}}>{e.avatar||"🐾"}</span><div><div style={{fontWeight:600,fontSize:13,color:"var(--tx)",marginBottom:4}}>{e.name}</div><span style={{fontSize:9,padding:"1px 7px",borderRadius:20,background:e.role==="admin"?"var(--yellowBg)":"var(--accBg)",color:e.role==="admin"?"var(--yellow)":"var(--acc)"}}>{e.role==="admin"?"ผู้ดูแล":"พนักงาน"}</span></div></div></td>
+                  <td><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:18}}><AvT v={e.avatar}/></span><div><div style={{fontWeight:600,fontSize:13,color:"var(--tx)",marginBottom:4}}>{e.name}</div><span style={{fontSize:9,padding:"1px 7px",borderRadius:20,background:e.role==="admin"?"var(--yellowBg)":"var(--accBg)",color:e.role==="admin"?"var(--yellow)":"var(--acc)"}}>{e.role==="admin"?"ผู้ดูแล":"พนักงาน"}</span></div></div></td>
                   <td style={{fontSize:11,color:"var(--tx2)"}}>{e.position||"—"}{e.department?`/${e.department}`:""}</td>
                   <td style={{fontSize:11}}>
                     {hasWS?<span className="pill" style={{background:"var(--yellowBg)",color:"var(--yellow)",fontSize:9}}>⚡ รายวัน</span>:<span style={{color:"var(--tx2)"}}>Default</span>}
@@ -3501,7 +3540,7 @@ function EmpModal({emp,gSch,records,busy,onSave,onClose,showToast,onReloadShifts
         {/* Header */}
         <div style={{padding:"16px 20px 12px",borderBottom:"1px solid var(--br)",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,background:"var(--bg)",backdropFilter:"blur(20px)",zIndex:1}}>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
-            <button onClick={()=>setShowEmoji(true)} style={{width:44,height:44,background:"var(--accBg)",border:"1.5px dashed var(--acc)",borderRadius:12,fontSize:24,display:"flex",alignItems:"center",justifyContent:"center"}}>{f.avatar||"🐾"}</button>
+            <button onClick={()=>setShowEmoji(true)} style={{width:44,height:44,background:"var(--accBg)",border:"1.5px dashed var(--acc)",borderRadius:12,fontSize:24,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",padding:0}}>{isImgAv(f.avatar)?<img src={f.avatar} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:(f.avatar||"🐾")}</button>
             <div><div style={{fontWeight:700,color:"var(--tx)"}}>{emp.name}</div><div style={{fontSize:11,color:"var(--tx2)"}}>{emp.id}</div></div>
           </div>
           <button onClick={onClose} style={{background:"var(--card2)",color:"var(--tx2)",border:"1px solid var(--br)",padding:"6px 12px",fontSize:12}}>✕ ปิด</button>
