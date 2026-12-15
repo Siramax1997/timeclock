@@ -499,6 +499,7 @@ table{border-collapse:collapse;width:100%}
 th{padding:9px 14px;text-align:left;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--acc);background:var(--card2);border-bottom:1px solid var(--br);font-weight:700}
 td{padding:10px 14px;font-size:13px;border-bottom:1px solid var(--br);color:var(--tx)}
 tr:last-child td{border-bottom:none}
+.empTbl td{padding-top:16px;padding-bottom:16px}
 tr:hover td{background:var(--card2)}
 input[type=range]{accent-color:var(--acc);background:transparent;border:none;padding:6px 0;cursor:pointer;width:100%}
 input[type=time]{font-family:'JetBrains Mono',monospace;font-size:13px}
@@ -3057,12 +3058,13 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
     r.success?(await onReloadRec(),showToast(true,"ลบบันทึกแล้ว")):showToast(false,r.message);
     setBusy(false);
   };
+  const [showAdd,setShowAdd]=useState(false);
   const addEmp=async()=>{
     if(!newEmp.id||!newEmp.name||!newEmp.pin)return showToast(false,"กรอก รหัส/ชื่อ/PIN ให้ครบ");
     if(employees.find(e=>e.id===newEmp.id.toUpperCase()))return showToast(false,"รหัสนี้มีอยู่แล้ว");
     setBusy(true);
     const r=await call("addEmployee",{...newEmp,id:newEmp.id.toUpperCase()});
-    r.success?(await onReloadAll(),showToast(true,`เพิ่ม ${newEmp.name} สำเร็จ`),setNewEmp({id:"",name:"",pin:"",position:"",department:"",salary:"",email:"",phone:"",startDate:"",role:"employee"})):showToast(false,r.message);
+    r.success?(await onReloadAll(),showToast(true,`เพิ่ม ${newEmp.name} สำเร็จ`),setShowAdd(false),setNewEmp({id:"",name:"",pin:"",position:"",department:"",salary:"",email:"",phone:"",startDate:"",role:"employee"})):showToast(false,r.message);
     setBusy(false);
   };
   const updateEmp=async(fields)=>{ setBusy(true);const r=await call("updateEmployee",fields);r.success?(await onReloadAll(),showToast(true,"อัปเดตสำเร็จ"),setSelEmp(null)):showToast(false,r.message);setBusy(false); };
@@ -3322,8 +3324,31 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
       {/* EMPLOYEES */}
       {tab==="employees"&&(
         <div className="fade">
-          <div className="card" style={{padding:20,marginBottom:14}}>
-            <div className="sec">เพิ่มพนักงานใหม่</div>
+          <div style={{marginBottom:10}}><input placeholder="ค้นหา..." value={search} onChange={e=>setSearch(e.target.value)}/></div>
+          <div className="card" style={{overflow:"hidden"}}>
+            <table className="empTbl">
+              <thead><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>ตารางงาน</th><th>วันลา</th><th></th></tr></thead>
+              <tbody>{filtered.map(e=>{ const used=Object.values(records).flatMap(d=>Object.entries(d)).filter(([eid,r])=>eid===e.id&&r.leaveType&&r.date?.startsWith(today().slice(0,4))).length;const maxL=e.maxLeaveDays??gSch?.maxLeaveDays??10;const left=Math.max(0,maxL-used);const hasWS=e.weekSchedule&&Object.keys(e.weekSchedule).length>0; return(
+                <tr key={e.id} onClick={()=>setSelEmp(e)} style={{cursor:"pointer"}}>
+                  <td className="mono" style={{color:"var(--acc)",fontWeight:600,fontSize:12}}>{e.id}</td>
+                  <td><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:18}}>{e.avatar||"🐾"}</span><div><div style={{fontWeight:600,fontSize:13,color:"var(--tx)",marginBottom:4}}>{e.name}</div><span style={{fontSize:9,padding:"1px 7px",borderRadius:20,background:e.role==="admin"?"var(--yellowBg)":"var(--accBg)",color:e.role==="admin"?"var(--yellow)":"var(--acc)"}}>{e.role==="admin"?"ผู้ดูแล":"พนักงาน"}</span></div></div></td>
+                  <td style={{fontSize:11,color:"var(--tx2)"}}>{e.position||"—"}{e.department?`/${e.department}`:""}</td>
+                  <td style={{fontSize:11}}>
+                    {hasWS?<span className="pill" style={{background:"var(--yellowBg)",color:"var(--yellow)",fontSize:9}}>⚡ รายวัน</span>:<span style={{color:"var(--tx2)"}}>Default</span>}
+                  </td>
+                  <td className="mono" style={{color:"var(--purple)",fontWeight:600}}>{left}/{maxL}</td>
+                  <td onClick={ev=>{ev.stopPropagation();delEmp(e.id);}}>{e.id!==user.id&&<button style={{background:"var(--redBg)",color:"var(--red)",border:"1px solid var(--red)40",padding:"4px 10px",fontSize:11,borderRadius:7}}>ลบ</button>}</td>
+                </tr>
+              );})}</tbody>
+            </table>
+          </div>
+          {!showAdd&&<div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button onClick={()=>setShowAdd(true)} style={{background:"var(--accBg)",color:"var(--acc)",border:"1px solid var(--acc)50",padding:"7px 14px",fontWeight:700,borderRadius:9,fontSize:12}}>+ เพิ่มพนักงานใหม่</button></div>}
+          {showAdd&&<div className="card fade" style={{padding:20,marginTop:14}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <div className="sec" style={{marginBottom:0}}>เพิ่มพนักงานใหม่</div>
+              <button onClick={()=>setShowAdd(false)} title="ปิด" style={{background:"var(--card2)",color:"var(--tx2)",border:"1px solid var(--br)",padding:"4px 10px",borderRadius:8,fontSize:13}}>✕</button>
+            </div>
+            <div style={{height:12}}/>
             <div style={{display:"grid",gap:10}}>
               <div style={{display:"grid",gridTemplateColumns:"1fr 2fr 1fr",gap:10}}>
                 <div><label className="lbl">รหัส *</label><input placeholder="EMP003" value={newEmp.id} onChange={e=>setNewEmp({...newEmp,id:e.target.value.toUpperCase()})}/></div>
@@ -3343,25 +3368,7 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
               </div>
             </div>
             <button onClick={addEmp} disabled={busy} style={{marginTop:14,background:"linear-gradient(135deg,var(--acc),var(--acc2))",color:"#fff",padding:"10px 22px",fontWeight:700,borderRadius:10}}>{busy?"กำลังบันทึก...":"+ เพิ่มพนักงาน"}</button>
-          </div>
-          <div style={{marginBottom:10}}><input placeholder="ค้นหา..." value={search} onChange={e=>setSearch(e.target.value)}/></div>
-          <div className="card" style={{overflow:"hidden"}}>
-            <table>
-              <thead><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>ตารางงาน</th><th>วันลา</th><th></th></tr></thead>
-              <tbody>{filtered.map(e=>{ const used=Object.values(records).flatMap(d=>Object.entries(d)).filter(([eid,r])=>eid===e.id&&r.leaveType&&r.date?.startsWith(today().slice(0,4))).length;const maxL=e.maxLeaveDays??gSch?.maxLeaveDays??10;const left=Math.max(0,maxL-used);const hasWS=e.weekSchedule&&Object.keys(e.weekSchedule).length>0; return(
-                <tr key={e.id} onClick={()=>setSelEmp(e)} style={{cursor:"pointer"}}>
-                  <td className="mono" style={{color:"var(--acc)",fontWeight:600,fontSize:12}}>{e.id}</td>
-                  <td><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:18}}>{e.avatar||"🐾"}</span><div><div style={{fontWeight:600,fontSize:13,color:"var(--tx)"}}>{e.name}</div><span style={{fontSize:9,padding:"1px 7px",borderRadius:20,background:e.role==="admin"?"var(--yellowBg)":"var(--accBg)",color:e.role==="admin"?"var(--yellow)":"var(--acc)"}}>{e.role==="admin"?"ผู้ดูแล":"พนักงาน"}</span></div></div></td>
-                  <td style={{fontSize:11,color:"var(--tx2)"}}>{e.position||"—"}{e.department?`/${e.department}`:""}</td>
-                  <td style={{fontSize:11}}>
-                    {hasWS?<span className="pill" style={{background:"var(--yellowBg)",color:"var(--yellow)",fontSize:9}}>⚡ รายวัน</span>:<span style={{color:"var(--tx2)"}}>Default</span>}
-                  </td>
-                  <td className="mono" style={{color:"var(--purple)",fontWeight:600}}>{left}/{maxL}</td>
-                  <td onClick={ev=>{ev.stopPropagation();delEmp(e.id);}}>{e.id!==user.id&&<button style={{background:"var(--redBg)",color:"var(--red)",border:"1px solid var(--red)40",padding:"4px 10px",fontSize:11,borderRadius:7}}>ลบ</button>}</td>
-                </tr>
-              );})}</tbody>
-            </table>
-          </div>
+          </div>}
         </div>
       )}
 
