@@ -3138,7 +3138,7 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
     setBusy(false);
   };
   const exportAll=()=>{
-    const rows=[["วันที่","รหัส","ชื่อ","แผนก/ตำแหน่ง","เข้างาน","ออกงาน","พัก(น.)","รวม(ชม.)","OT(ชม.)","สถานะงาน","ใบลา","สถานะใบลา","ตารางงานวันนั้น","สลับวันหยุด","หมายเหตุสลับ"]];
+    const rows=[["วันที่","รหัส","ชื่อ","แผนก/ตำแหน่ง","เข้างาน","ออกงาน","พัก(น.)","รวม(ชม.)","OT(ชม.)","สถานะงาน","ประเภทลา","สถานะใบลา","เหตุผลการลา","ตารางงานวันนั้น","สลับวันหยุด","หมายเหตุสลับ"]];
     Object.entries(records).sort((a,b)=>b[0].localeCompare(a[0])).forEach(([d,day])=>{
       Object.entries(day).forEach(([eid,r])=>{
         const emp=employees.find(x=>x.id===eid);
@@ -3156,11 +3156,11 @@ function AdminPanel({user,employees,records,shifts,location,gSch,clinic,onReload
           else if(shiftOv.type==="work"&&!isDefWork){shiftLabel="🔄 สลับมาทำงาน";shiftNote=shiftOv.note||"";}
         }
         const schedLabel=s2?`${s2.startTime}-${s2.endTime}`:"หยุด";
-        rows.push([d,eid,emp?.name||"—",[emp?.position,emp?.department].filter(Boolean).join("/"),ft(r.checkIn),ft(r.checkOut),bm!=null?bm:"",otRes?hm(otRes.gross):"",otRes?.isOT?hm(otRes.ot):"",st.l,r.leaveType||"",r.leaveStatus||"",schedLabel,shiftLabel,shiftNote]);
+        rows.push([d,eid,emp?.name||"—",[emp?.position,emp?.department].filter(Boolean).join("/"),ft(r.checkIn),ft(r.checkOut),bm!=null?bm:"",otRes?hm(otRes.gross):"",otRes?.isOT?hm(otRes.ot):"",st.l,r.leaveType?(LEAVE_TH[r.leaveType]||r.leaveType):"",r.leaveType?({pending:"รออนุมัติ",approved:"อนุมัติ",rejected:"ไม่อนุมัติ"}[r.leaveStatus]||r.leaveStatus||""):"",r.leaveType?(r.leaveReason||""):"",schedLabel,shiftLabel,shiftNote]);
       });
     });
-    const dl=v=>String(v).includes(",")?`"${v}"`:v;
-    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+rows.map(r=>r.map(dl).join(",")).join("\n")],{type:"text/csv;charset=utf-8;"}));a.download=`att_all_${today()}.csv`;a.click();
+    const dl=v=>{ const t=String(v??""); return /[",\r\n]/.test(t)?`"${t.replace(/"/g,'""')}"`:t; };
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+rows.map(r=>r.map(dl).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8;"}));a.download=`att_all_${today()}.csv`;a.click();
   };
 
   const exportShifts=()=>{
